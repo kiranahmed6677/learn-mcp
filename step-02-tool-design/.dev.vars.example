@@ -1,0 +1,3 @@
+# Local secrets for `wrangler dev`. Copy this file to .dev.vars (git-ignored)
+# and fill in real values there. Step 02 needs no secrets yet; Better Auth's
+# BETTER_AUTH_SECRET arrives in step 04.
