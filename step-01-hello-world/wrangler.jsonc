@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while graded.
+  "name": "learn-mcp-step-01",
+  "main": "src/index.ts",
+  // Today's date in UTC. No nodejs_compat flag: Node.js compatibility is on by
+  // default for compatibility dates from 2026-08-04.
+  "compatibility_date": "2026-12-10",
+  // Gives the Worker a public https://learn-mcp-step-01.<subdomain>.workers.dev URL.
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  }
+}
