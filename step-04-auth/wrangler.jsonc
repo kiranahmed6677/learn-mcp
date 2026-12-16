@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while graded.
+  "name": "learn-mcp-step-04",
+  "main": "src/index.ts",
+  // Today's date in UTC. No nodejs_compat flag: Node.js compatibility is on by
+  // default for compatibility dates from 2026-08-04.
+  "compatibility_date": "2026-12-16",
+  // Gives the Worker a public https://learn-mcp-step-04.<subdomain>.workers.dev URL.
+  "workers_dev": true,
+  "kv_namespaces": [
+    {
+      "binding": "NOTES",
+      "id": "8613847a286145b29389901dfb80b4ed"
+    }
+  ],
+  // Cloudflare D1, used only for auth data (users, sessions, companies, OAuth clients).
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-04-auth",
+      "database_id": "72f310bb-f9ac-4310-b256-a4011df1c0f6",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
