@@ -1,3 +1,8 @@
 # Local secrets for `wrangler dev`. Copy this file to .dev.vars (git-ignored)
-# and fill in real values there. Step 03 needs no secrets yet; Better Auth's
-# BETTER_AUTH_SECRET arrives in step 04.
+# and fill in real values there. Never commit .dev.vars.
+
+# Signs cookies and encrypts the JWT signing keys. At least 32 random characters.
+BETTER_AUTH_SECRET=replace-with-32-or-more-random-characters
+
+# Overrides the deployed BETTER_AUTH_URL in wrangler.jsonc while running locally.
+BETTER_AUTH_URL=http://localhost:8787

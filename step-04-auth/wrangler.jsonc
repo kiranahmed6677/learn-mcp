@@ -3,6 +3,12 @@
   // Each step deploys as its own Worker, so earlier steps stay live while graded.
   "name": "learn-mcp-step-04",
   "main": "src/index.ts",
+  // The MCP SDK imports "zod/v4" while Better Auth and our code import "zod".
+  // Bundled as two entry points, Zod's internals load twice and z.lazy() breaks
+  // at startup ("ZodLazy is not a constructor"). One alias makes them one module.
+  "alias": {
+    "zod/v4": "zod"
+  },
   // Today's date in UTC. No nodejs_compat flag: Node.js compatibility is on by
   // default for compatibility dates from 2026-08-04.
   "compatibility_date": "2026-12-16",
@@ -25,5 +31,9 @@
   ],
   "observability": {
     "enabled": true
+  },
+  // Where Better Auth runs once deployed. .dev.vars overrides it locally.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-04.kiranahmed-dev.workers.dev"
   }
 }
