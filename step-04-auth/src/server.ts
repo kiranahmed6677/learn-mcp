@@ -4,6 +4,7 @@ import { registerNoteResource } from "./resources/note-resource";
 import { registerCreateNote } from "./tools/create-note";
 import { registerDeleteNote } from "./tools/delete-note";
 import { registerGetNote } from "./tools/get-note";
+import { registerListCompanyMembers } from "./tools/list-company-members";
 import { registerListNotes } from "./tools/list-notes";
 
 /**
@@ -25,6 +26,8 @@ export function createServer(notify: ServerNotifier): McpServer {
   registerGetNote(server);
   registerCreateNote(server, notify);
   registerDeleteNote(server, notify);
+  // Admin-only: checks the caller's current role on every call.
+  registerListCompanyMembers(server);
 
   // Resource: the host app or the user decides which notes to attach.
   registerNoteResource(server);

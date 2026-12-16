@@ -32,11 +32,26 @@ export type Note = z.infer<typeof noteSchema>;
 export const noteSummarySchema = noteSchema.omit({ body: true });
 export type NoteSummary = z.infer<typeof noteSummarySchema>;
 
-// One key per note. Step 4 adds the user (and later the company) to the key.
-const KEY_PREFIX = "note:";
-const keyFor = (id: string): string => `${KEY_PREFIX}${id}`;
+/** Whose notes: always the verified caller (requireIdentity), never tool input. */
+export interface NoteOwner {
+  orgId: string;
+  userId: string;
+}
 
-export async function createNote(input: {
+// Every key starts with the company and the user, so one user's notes live under
+// their own prefix: org:<orgId>:user:<userId>:note:<noteId>. Listing that prefix
+// can't reach anyone else's keys.
+function prefixFor(owner: NoteOwner): string {
+  // A ":" inside an ID could make one owner's prefix look like another's.
+  // Better Auth's IDs never contain one; this makes sure of it.
+  for (const part of [owner.orgId, owner.userId]) {
+    if (part === "" || part.includes(":")) throw new Error("Invalid note owner");
+  }
+  return `org:${owner.orgId}:user:${owner.userId}:note:`;
+}
+const keyFor = (owner: NoteOwner, id: string): string => `${prefixFor(owner)}${id}`;
+
+export async function createNote(owner: NoteOwner, input: {
   title: string;
   body: string;
   category: Note["category"];
@@ -49,24 +64,25 @@ export async function createNote(input: {
   const { body: _body, ...summary } = note;
   // The summary also goes in the key's metadata, so listing needs one KV call
   // instead of one read per note.
-  await env.NOTES.put(keyFor(note.id), JSON.stringify(note), { metadata: summary });
+  await env.NOTES.put(keyFor(owner, note.id), JSON.stringify(note), { metadata: summary });
   return note;
 }
 
-export async function getNote(id: string): Promise<Note | null> {
-  const stored = await env.NOTES.get(keyFor(id), "json");
+/** Returns null for a missing note and for someone else's note alike. */
+export async function getNote(owner: NoteOwner, id: string): Promise<Note | null> {
+  const stored = await env.NOTES.get(keyFor(owner, id), "json");
   if (stored === null) return null;
   // Never trust stored data blindly: check it has the shape we expect.
   const parsed = noteSchema.safeParse(stored);
   return parsed.success ? parsed.data : null;
 }
 
-export async function listNotes(options: {
+export async function listNotes(owner: NoteOwner, options: {
   limit: number;
   cursor?: string;
 }): Promise<{ notes: NoteSummary[]; nextCursor: string | null }> {
   const page = await env.NOTES.list<NoteSummary>({
-    prefix: KEY_PREFIX,
+    prefix: prefixFor(owner),
     limit: options.limit,
     cursor: options.cursor,
   });
@@ -78,9 +94,10 @@ export async function listNotes(options: {
 }
 
 /** Deletes a note. Returns false if there was no such note. */
-export async function deleteNote(id: string): Promise<boolean> {
-  const existing = await env.NOTES.get(keyFor(id));
+export async function deleteNote(owner: NoteOwner, id: string): Promise<boolean> {
+  const key = keyFor(owner, id);
+  const existing = await env.NOTES.get(key);
   if (existing === null) return false;
-  await env.NOTES.delete(keyFor(id));
+  await env.NOTES.delete(key);
   return true;
 }

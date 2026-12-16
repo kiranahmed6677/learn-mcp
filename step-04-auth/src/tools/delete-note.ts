@@ -1,5 +1,6 @@
 import type { McpServer, ServerNotifier } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { requireIdentity } from "../auth/identity";
 import { deleteNote, noteIdSchema } from "../notes/store";
 import { storageError, toolError } from "./errors";
 
@@ -29,10 +30,12 @@ export function registerDeleteNote(server: McpServer, notify: ServerNotifier): v
         openWorldHint: false,
       },
     },
-    async ({ id }) => {
+    async ({ id }, ctx) => {
+      const me = requireIdentity(ctx);
       let deleted;
       try {
-        deleted = await deleteNote(id);
+        // Only this user's own note can be deleted: the key includes their prefix.
+        deleted = await deleteNote(me, id);
       } catch (error) {
         // delete_note is idempotent, so a retry is safe.
         return storageError("delete_note", error, "Nothing may have been deleted. It's safe to try again.");

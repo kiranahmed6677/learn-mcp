@@ -1,5 +1,6 @@
 import type { McpServer, ServerNotifier } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { requireIdentity } from "../auth/identity";
 import { createNote, noteCategorySchema, noteSchema } from "../notes/store";
 import { storageError } from "./errors";
 
@@ -47,10 +48,11 @@ export function registerCreateNote(server: McpServer, notify: ServerNotifier): v
         openWorldHint: false,
       },
     },
-    async ({ title, body, category }) => {
+    async ({ title, body, category }, ctx) => {
+      const me = requireIdentity(ctx);
       let note;
       try {
-        note = await createNote({ title, body, category });
+        note = await createNote(me, { title, body, category });
       } catch (error) {
         // The write may or may not have landed, so check before retrying.
         return storageError(

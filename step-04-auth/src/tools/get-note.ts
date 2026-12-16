@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { requireIdentity } from "../auth/identity";
 import { getNote, noteIdSchema, noteSchema } from "../notes/store";
 import { storageError, toolError } from "./errors";
 
@@ -27,10 +28,12 @@ export function registerGetNote(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ id }) => {
+    async ({ id }, ctx) => {
+      const me = requireIdentity(ctx);
       let note;
       try {
-        note = await getNote(id);
+        // Someone else's note isn't under this user's prefix, so it reads as missing.
+        note = await getNote(me, id);
       } catch (error) {
         return storageError("get_note", error, "Try again in a moment.");
       }

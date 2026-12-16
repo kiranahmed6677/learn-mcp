@@ -1,5 +1,7 @@
 import { type McpServer, ResourceNotFoundError, ResourceTemplate } from "@modelcontextprotocol/server";
-import { getNote, listNotes, type Note, noteIdSchema, type NoteSummary } from "../notes/store";
+import type { ServerContext } from "@modelcontextprotocol/server";
+import { requireIdentity } from "../auth/identity";
+import { getNote, listNotes, type Note, noteIdSchema, type NoteOwner, type NoteSummary } from "../notes/store";
 
 // One URI per note. The tools find notes by ID; a resource gives the same note
 // a fixed address the host app (or the user) can pick and attach to a chat.
@@ -11,11 +13,11 @@ export const noteUri = (id: string): string => `note://${id}`;
 const MAX_LISTED = 100;
 const KV_PAGE = 50;
 
-async function listForResources(): Promise<NoteSummary[]> {
+async function listForResources(owner: NoteOwner): Promise<NoteSummary[]> {
   const notes: NoteSummary[] = [];
   let cursor: string | undefined;
   do {
-    const page = await listNotes({ limit: KV_PAGE, cursor });
+    const page = await listNotes(owner, { limit: KV_PAGE, cursor });
     notes.push(...page.notes);
     cursor = page.nextCursor ?? undefined;
   } while (cursor && notes.length < MAX_LISTED);
@@ -40,8 +42,9 @@ export function registerNoteResource(server: McpServer): void {
     "note",
     new ResourceTemplate("note://{id}", {
       // Fills resources/list, so hosts can show the notes in a picker.
-      list: async () => ({
-        resources: (await listForResources()).map((note) => ({
+      // Only the caller's own notes appear in the picker.
+      list: async (ctx: ServerContext) => ({
+        resources: (await listForResources(requireIdentity(ctx))).map((note) => ({
           uri: noteUri(note.id),
           name: note.title,
           title: note.title,
@@ -60,14 +63,15 @@ export function registerNoteResource(server: McpServer): void {
       // belong to one user, so no cache may keep or share them.
       cacheHint: { ttlMs: 0, cacheScope: "private" },
     },
-    async (uri, { id }) => {
+    async (uri, { id }, ctx) => {
+      const me = requireIdentity(ctx);
       // The URI comes from the client, so check it before touching KV
       // (spec: servers MUST validate resource URIs).
       const parsed = noteIdSchema.safeParse(id);
       if (!parsed.success) {
         throw new ResourceNotFoundError(uri.href, `${uri.href} is not a note URI. Use note://<id> with an ID from list_notes.`);
       }
-      const note = await getNote(parsed.data);
+      const note = await getNote(me, parsed.data);
       // A missing note is an error (-32602 with the URI), never empty contents.
       if (note === null) {
         throw new ResourceNotFoundError(uri.href, `No note has the ID ${parsed.data}. Use list_notes to find valid IDs.`);

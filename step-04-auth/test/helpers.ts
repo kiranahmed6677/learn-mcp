@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { auth } from "../src/auth/auth";
 
 export const BASE_URL = "http://localhost:8787";
@@ -30,6 +30,44 @@ export async function createTestUser(role: string = "admin", orgId: string = cry
     ).bind(crypto.randomUUID(), orgId, userId, role, now),
   ]);
   return { userId, orgId, token: await mintToken({ sub: userId, org_id: orgId }) };
+}
+
+/** Calls a tool as a signed-in user and returns the JSON-RPC result. */
+export async function callTool(
+  token: string,
+  name: string,
+  args: Record<string, unknown> = {},
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each tool's output has its own shape
+): Promise<{ isError?: boolean; content: { type: string; text: string }[]; structuredContent?: any }> {
+  const response = await exports.default.fetch(MCP_URL, {
+    method: "POST",
+    headers: {
+      // Real clients always send Host; the MCP handler checks it on localhost.
+      host: "localhost:8787",
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": "tools/call",
+      "mcp-name": name,
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name,
+        arguments: args,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {},
+          "io.modelcontextprotocol/clientInfo": { name: "vitest", version: "1.0.0" },
+        },
+      },
+    }),
+  });
+  if (response.status !== 200) throw new Error(`tools/call ${name}: HTTP ${response.status} ${await response.text()}`);
+  return ((await response.json()) as { result: never }).result;
 }
 
 /** Signs an access token with the server's own key, as the OAuth flow would. */

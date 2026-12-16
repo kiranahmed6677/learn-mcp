@@ -79,7 +79,7 @@ interface NoteResult {
 
 describe("tool list", () => {
   // The bad example in src/bad-examples/ must never be served.
-  it("lists exactly the four notes tools", async () => {
+  it("lists the four notes tools and the admin tool", async () => {
     const era: Era = "2026-07-28";
     const response = await exports.default.fetch(MCP_URL, {
       method: "POST",
@@ -111,7 +111,7 @@ describe("tool list", () => {
       result?: { tools: { name: string }[] };
     };
     const names = body.result?.tools.map((t) => t.name).sort();
-    expect(names).toEqual(["create_note", "delete_note", "get_note", "list_notes"]);
+    expect(names).toEqual(["create_note", "delete_note", "get_note", "list_company_members", "list_notes"]);
   });
 });
 

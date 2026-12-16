@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { requireIdentity } from "../auth/identity";
 import { listNotes, noteSummarySchema } from "../notes/store";
 import { storageError, toolError } from "./errors";
 
@@ -43,10 +44,12 @@ export function registerListNotes(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ limit, cursor }) => {
+    async ({ limit, cursor }, ctx) => {
+      // Whose notes: the verified caller, never a tool argument.
+      const me = requireIdentity(ctx);
       let output;
       try {
-        output = await listNotes({ limit, cursor });
+        output = await listNotes(me, { limit, cursor });
       } catch (error) {
         // KV rejects a cursor it didn't issue (or one that has expired). That is
         // the model's input, so say how to recover rather than blame storage.
