@@ -1,5 +1,12 @@
 import { exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { createTestUser, MCP_URL } from "./helpers";
+
+// Every /mcp call now needs a signed-in user (step 4).
+let token: string;
+beforeAll(async () => {
+  ({ token } = await createTestUser());
+});
 
 // Same two protocol eras as notes.test.ts: modern requests describe themselves
 // in _meta and the Mcp-Method / Mcp-Name headers; legacy ones don't.
@@ -23,9 +30,12 @@ const meta = (era: Era) => ({
 
 function request(era: Era, method: string, params: Record<string, unknown>, name?: string): Promise<Response> {
   const modern = era === "2026-07-28";
-  return exports.default.fetch("http://example.com/mcp", {
+  return exports.default.fetch(MCP_URL, {
     method: "POST",
     headers: {
+      // Real clients always send Host; the MCP handler checks it on localhost.
+      host: "localhost:8787",
+      authorization: `Bearer ${token}`,
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "mcp-protocol-version": era,

@@ -1,5 +1,12 @@
 import { exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { createTestUser, MCP_URL } from "./helpers";
+
+// Every /mcp call now needs a signed-in user (step 4).
+let token: string;
+beforeAll(async () => {
+  ({ token } = await createTestUser());
+});
 
 // The handler serves two protocol eras:
 // - modern (2026-07-28): each request describes itself. The protocol version and
@@ -28,9 +35,12 @@ let nextId = 1;
 
 async function callTool(era: Era, name: string, args: Record<string, unknown>): Promise<ToolResponse> {
   const modern = era === "2026-07-28";
-  const response = await exports.default.fetch("http://example.com/mcp", {
+  const response = await exports.default.fetch(MCP_URL, {
     method: "POST",
     headers: {
+      // Real clients always send Host; the MCP handler checks it on localhost.
+      host: "localhost:8787",
+      authorization: `Bearer ${token}`,
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "mcp-protocol-version": era,
@@ -71,9 +81,12 @@ describe("tool list", () => {
   // The bad example in src/bad-examples/ must never be served.
   it("lists exactly the four notes tools", async () => {
     const era: Era = "2026-07-28";
-    const response = await exports.default.fetch("http://example.com/mcp", {
+    const response = await exports.default.fetch(MCP_URL, {
       method: "POST",
       headers: {
+        // Real clients always send Host; the MCP handler checks it on localhost.
+        host: "localhost:8787",
+        authorization: `Bearer ${token}`,
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
         "mcp-protocol-version": era,
