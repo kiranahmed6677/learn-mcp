@@ -37,6 +37,9 @@ export function buildAuthOptions(config: {
         // credentials beforehand; a user must still sign in and consent.
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
+        // Only the user-facing grants. No client_credentials: every token here
+        // must belong to a signed-in user and a company.
+        grantTypes: ["authorization_code", "refresh_token"],
         // Your choice 3: pick a company after sign-in, only when there's more than one.
         postLogin: config.companyPicker,
         // Puts the company chosen at consent into the token, so tools read it

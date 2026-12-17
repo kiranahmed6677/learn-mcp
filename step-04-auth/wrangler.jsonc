@@ -14,6 +14,8 @@
   "compatibility_date": "2026-12-16",
   // Gives the Worker a public https://learn-mcp-step-04.<subdomain>.workers.dev URL.
   "workers_dev": true,
+  // No per-upload preview addresses: only the deployed version is reachable.
+  "preview_urls": false,
   "kv_namespaces": [
     {
       "binding": "NOTES",

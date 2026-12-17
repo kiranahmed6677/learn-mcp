@@ -10,18 +10,30 @@ export const auth = betterAuth({
     companyPicker: {
       page: "/select-company",
       // The company becomes the consent's reference, which ends up as org_id in the token.
-      consentReferenceId: ({ session }) => {
-        const orgId = session.activeOrganizationId;
-        if (typeof orgId !== "string" || orgId === "") throw new Error("No company selected");
-        return orgId;
+      consentReferenceId: async ({ session, user }) => {
+        const active = session.activeOrganizationId;
+        if (typeof active === "string" && active !== "") return active;
+        // A brand-new account's first session is created before its personal
+        // company, so it has no active company yet. Use the user's company from D1
+        // (with more than one, the picker has already set the active one).
+        const row = await env.AUTH_DB.prepare(
+          `SELECT "organizationId" FROM "member" WHERE "userId" = ? ORDER BY "createdAt" LIMIT 1`,
+        )
+          .bind(user.id)
+          .first<{ organizationId: string }>();
+        if (!row) throw new Error("No company selected");
+        return row.organizationId;
       },
       // Show the picker only to someone in more than one company.
-      // The explicit return type breaks a type loop: this callback uses `auth`,
-      // whose type TypeScript works out from this very config.
-      shouldRedirect: async ({ headers, isContinuation }): Promise<boolean> => {
+      shouldRedirect: async ({ user, isContinuation }): Promise<boolean> => {
         if (isContinuation) return false; // they just picked one
-        const companies = await auth.api.listOrganizations({ headers });
-        return companies.length > 1;
+        // Count companies straight from D1. Not auth.api with the request's headers:
+        // on sign-up (and a first sign-in) the session cookie is only in the
+        // response, so that call answered 401 "Unauthorized".
+        const row = await env.AUTH_DB.prepare(`SELECT COUNT(*) AS "n" FROM "member" WHERE "userId" = ?`)
+          .bind(user.id)
+          .first<{ n: number }>();
+        return (row?.n ?? 0) > 1;
       },
     },
   }),

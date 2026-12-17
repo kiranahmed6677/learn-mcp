@@ -11,7 +11,13 @@ export const fetchClientMetadataResource: ClientMetadataResourceFetch = async (i
   const url = new URL(input instanceof Request ? input.url : input.toString());
   if (url.protocol !== "https:") throw new Error("CIMD documents must be served over HTTPS");
   // A bare IP address or localhost could point the server at itself or a private host.
-  if (/^[\d.]+$|^\[|^localhost$/i.test(url.hostname)) {
+  const host = url.hostname.toLowerCase().replace(/\.$/, ""); // "localhost." is localhost
+  if (
+    /^[\d.]+$/.test(host) ||
+    host.startsWith("[") ||
+    !host.includes(".") ||
+    /(^|\.)(localhost|local|internal|home\.arpa)$/.test(host)
+  ) {
     throw new Error("CIMD documents must use a public hostname");
   }
   const response = await fetch(input, { ...init, redirect: "manual" });

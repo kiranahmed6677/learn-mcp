@@ -77,11 +77,16 @@ const consent = () =>
   page(
     "Allow access?",
     `<p><strong id="client"></strong> wants to use your Stockroom notes as you.</p>
+<p>After you choose, you'll be sent to <strong id="dest"></strong>.</p>
 <p>Permissions: <span id="scope"></span></p>
 <form><button type="button" id="allow">Allow</button><button type="button" id="deny">Deny</button></form>`,
     `const q = new URLSearchParams(location.search);
 document.getElementById("client").textContent = q.get("client_id") || "An app";
 document.getElementById("scope").textContent = q.get("scope") || "(none)";
+// Where the browser goes next, so a user can spot an app they don't recognise.
+const dest = q.get("redirect_uri");
+try { document.getElementById("dest").textContent = dest ? new URL(dest).host : "(unknown)"; }
+catch { document.getElementById("dest").textContent = "(invalid address)"; }
 document.getElementById("allow").onclick = () => post("/oauth2/consent", { accept: true }).then(follow, showError);
 document.getElementById("deny").onclick = () => post("/oauth2/consent", { accept: false }).then(follow, showError);`,
   );
