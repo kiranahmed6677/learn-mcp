@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while graded.
+  "name": "learn-mcp-step-05",
+  "main": "src/index.ts",
+  // The MCP SDK imports "zod/v4" while Better Auth and our code import "zod".
+  // Bundled as two entry points, Zod's internals load twice and z.lazy() breaks
+  // at startup ("ZodLazy is not a constructor"). One alias makes them one module.
+  "alias": {
+    "zod/v4": "zod"
+  },
+  // Today's date in UTC. No nodejs_compat flag: Node.js compatibility is on by
+  // default for compatibility dates from 2026-08-04.
+  "compatibility_date": "2026-12-18",
+  // Gives the Worker a public https://learn-mcp-step-05.<subdomain>.workers.dev URL.
+  "workers_dev": true,
+  // No per-upload preview addresses: only the deployed version is reachable.
+  "preview_urls": false,
+  // Temporary: the notes tools still use this binding until step 5 replaces them
+  // with Neon sales data. No id on purpose, so it never points at step 4's
+  // namespace; local dev and tests get an in-memory KV. Remove it with the notes.
+  "kv_namespaces": [
+    {
+      "binding": "NOTES"
+    }
+  ],
+  // Cloudflare D1, used only for auth data (users, sessions, companies, OAuth clients).
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-05-auth",
+      "database_id": "272c00dd-d8b2-47ac-99c7-6e2b60caa3d7",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  // Where Better Auth runs once deployed. .dev.vars overrides it locally.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-05.kiranahmed-dev.workers.dev"
+  }
+}
