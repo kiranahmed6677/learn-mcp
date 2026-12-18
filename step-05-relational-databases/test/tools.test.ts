@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createTestUser, MCP_URL } from "./helpers";
 
 describe("tool list", () => {
-  // The KV notes tools are gone in step 5; sales tools are added later.
-  it("serves no notes tools", async () => {
+  // The KV notes tools are gone in step 5; the read-only sales tools replace them.
+  it("serves the sales tools and the admin tool, and no notes tools", async () => {
     const { token } = await createTestUser();
     const response = await exports.default.fetch(MCP_URL, {
       method: "POST",
@@ -36,6 +36,16 @@ describe("tool list", () => {
     const body = JSON.parse(dataLine ? dataLine.slice("data: ".length) : text) as {
       result?: { tools: { name: string }[] };
     };
-    expect(body.result?.tools.map((t) => t.name).sort()).toEqual(["list_company_members"]);
+    const tools = body.result?.tools ?? [];
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "answer_business_question",
+      "compare_designs",
+      "describe_schema",
+      "list_company_members",
+    ]);
+    // Every tool here only reads.
+    for (const tool of tools as { name: string; annotations?: { readOnlyHint?: boolean } }[]) {
+      expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
+    }
   });
 });

@@ -4,15 +4,15 @@ import { withClient } from "../src/db/client";
 // Migration 0002 must load the same spreadsheet on every branch, including the
 // problems the next migrations fix. These pin those facts down.
 describe("staging.flat_sales (migration 0002)", () => {
-  it("holds a year of order lines for the demo company only", async () => {
+  // Scoped to the demo company, because other test files add other companies' rows.
+  it("holds a year of order lines for the demo company", async () => {
     const { rows } = await withClient((c) =>
-      c.query<{ lines: number; orders: number; first: string; last: string; orgs: number }>(`
+      c.query<{ lines: number; orders: number; first: string; last: string }>(`
         SELECT count(*)::int AS lines, count(DISTINCT order_id)::int AS orders,
-               min(order_date)::text AS first, max(order_date)::text AS last,
-               count(DISTINCT org_id)::int AS orgs
-        FROM staging.flat_sales`),
+               min(order_date)::text AS first, max(order_date)::text AS last
+        FROM staging.flat_sales WHERE org_id = 'org_demo_stockroom'`),
     );
-    expect(rows[0]).toMatchObject({ orders: 305, first: "2025-12-01", orgs: 1 });
+    expect(rows[0]).toMatchObject({ orders: 305, first: "2025-12-01" });
     expect(rows[0]!.lines).toBeGreaterThan(500);
     expect(rows[0]!.last <= "2026-11-30").toBe(true);
   });

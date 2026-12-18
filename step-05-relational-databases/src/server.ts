@@ -1,4 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
+import { registerCompareDesigns } from "./tools/compare-designs";
+import { registerDescribeSchema } from "./tools/describe-schema";
 import { registerListCompanyMembers } from "./tools/list-company-members";
 
 /**
@@ -12,11 +15,14 @@ export function createServer(): McpServer {
     version: "1.0.0",
   });
 
+  // Read-only sales tools. Each runs fixed SQL for the caller's company only;
+  // none accepts SQL from the model.
+  registerDescribeSchema(server);
+  registerAnswerBusinessQuestion(server);
+  registerCompareDesigns(server);
+
   // Admin-only: checks the caller's current role on every call.
   registerListCompanyMembers(server);
-
-  // The read-only sales tools (describe_schema, answer_business_question,
-  // compare_designs) are registered here once the schema exists.
 
   return server;
 }

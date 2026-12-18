@@ -23,10 +23,13 @@ async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
 
 describe("1NF: one value per cell (migration 0003)", () => {
   it("splits the four packed rows into nine lines", async () => {
-    const r = await one<{ flat: number; lines: number; packed: number }>(`
-      SELECT (SELECT count(*)::int FROM staging.flat_sales) AS flat,
-             (SELECT count(*)::int FROM staging.order_lines_1nf) AS lines,
-             (SELECT count(*)::int FROM staging.order_lines_1nf WHERE product_name LIKE '%;%') AS packed`);
+    // Scoped to the demo company, because other test files add other companies' rows.
+    const r = await one<{ flat: number; lines: number; packed: number }>(
+      `SELECT (SELECT count(*)::int FROM staging.flat_sales WHERE org_id = $1) AS flat,
+              (SELECT count(*)::int FROM staging.order_lines_1nf WHERE org_id = $1) AS lines,
+              (SELECT count(*)::int FROM staging.order_lines_1nf WHERE org_id = $1 AND product_name LIKE '%;%') AS packed`,
+      [DEMO],
+    );
     expect(r.lines).toBe(r.flat - 4 + 9);
     expect(r.packed).toBe(0);
   });
@@ -34,20 +37,24 @@ describe("1NF: one value per cell (migration 0003)", () => {
 
 describe("3NF: the sales schema (migrations 0004 and 0005)", () => {
   it("stores each customer, product, category and order once", async () => {
-    const r = await one<Record<string, number>>(`
-      SELECT (SELECT count(*)::int FROM sales.customers)  AS customers,
-             (SELECT count(*)::int FROM sales.categories) AS categories,
-             (SELECT count(*)::int FROM sales.products)   AS products,
-             (SELECT count(*)::int FROM sales.orders)     AS orders`);
+    const r = await one<Record<string, number>>(
+      `SELECT (SELECT count(*)::int FROM sales.customers  WHERE org_id = $1) AS customers,
+              (SELECT count(*)::int FROM sales.categories WHERE org_id = $1) AS categories,
+              (SELECT count(*)::int FROM sales.products   WHERE org_id = $1) AS products,
+              (SELECT count(*)::int FROM sales.orders     WHERE org_id = $1) AS orders`,
+      [DEMO],
+    );
     expect(r).toEqual({ customers: 8, categories: 5, products: 12, orders: 305 });
   });
 
   it("keeps every line and every cent of revenue from the 1NF table", async () => {
-    const r = await one<{ lines_1nf: number; lines_3nf: number; rev_1nf: string; rev_3nf: string }>(`
-      SELECT (SELECT count(*)::int FROM staging.order_lines_1nf) AS lines_1nf,
-             (SELECT count(*)::int FROM sales.order_items)       AS lines_3nf,
-             (SELECT sum(unit_price * quantity) FROM staging.order_lines_1nf)::text AS rev_1nf,
-             (SELECT sum(unit_price * quantity) FROM sales.order_items)::text       AS rev_3nf`);
+    const r = await one<{ lines_1nf: number; lines_3nf: number; rev_1nf: string; rev_3nf: string }>(
+      `SELECT (SELECT count(*)::int FROM staging.order_lines_1nf WHERE org_id = $1) AS lines_1nf,
+              (SELECT count(*)::int FROM sales.order_items       WHERE org_id = $1) AS lines_3nf,
+              (SELECT sum(unit_price * quantity) FROM staging.order_lines_1nf WHERE org_id = $1)::text AS rev_1nf,
+              (SELECT sum(unit_price * quantity) FROM sales.order_items       WHERE org_id = $1)::text AS rev_3nf`,
+      [DEMO],
+    );
     expect(r.lines_3nf).toBe(r.lines_1nf);
     expect(r.rev_3nf).toBe(r.rev_1nf);
   });
