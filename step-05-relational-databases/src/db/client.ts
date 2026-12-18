@@ -21,12 +21,18 @@ export async function withClient<T>(fn: (client: Client) => Promise<T>): Promise
   // Without a listener, a connection Neon drops mid-request (an idle timeout,
   // a restart) is an unhandled 'error' event that crashes the request. With
   // one, it is logged and the query in flight fails with a normal error.
-  client.on("error", (error) => console.error("postgres client error", error));
+  // Once we close it ourselves, the Workers socket can still report "This socket
+  // has been closed"; that is expected, so only errors before then are logged.
+  let closing = false;
+  client.on("error", (error) => {
+    if (!closing) console.error("postgres client error", error);
+  });
   try {
     // Inside try, so a connection that fails halfway (a timeout) is closed too.
     await client.connect();
     return await fn(client);
   } finally {
+    closing = true;
     await client.end();
   }
 }

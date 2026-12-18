@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "test": "vitest run",
     "typecheck": "wrangler types && tsc && tsc -p test && tsc -p scripts",
-    "db:migrate": "node --env-file=.dev.vars scripts/migrate.ts"
+    "db:migrate": "node --env-file=.dev.vars scripts/migrate.ts",
+    "db:seed": "node --env-file=.dev.vars scripts/seed-company.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.30",
