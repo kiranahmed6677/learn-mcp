@@ -1,19 +1,60 @@
+**Live MCP URL:** https://learn-mcp-step-05.kiranahmed-dev.workers.dev/mcp
+
 # Step 05 notes: relational databases
 
-**Live MCP URL:** _(add after deploy: https://learn-mcp-step-05.kiranahmed-dev.workers.dev/mcp)_
+Worker `learn-mcp-step-05` gets its own D1 sign-in database (`learn-mcp-step-05-auth`) and uses Neon Postgres for business data. The Neon project is `learn-mcp` (AWS Singapore), with these branches:
+- `step-05`: the deployed server's data
+- `dev`: for experiments
+- `test`: for test runs
 
-Worker `learn-mcp-step-05`, with its own D1 sign-in database (`learn-mcp-step-05-auth`) and Neon Postgres for business data (project `learn-mcp`, branch `step-05`; `dev` to experiment on; `test` for test runs). The KV notes from steps 2 to 4 are gone.
+The KV notes from steps 2 to 4 are gone. Steps 01 to 04 stay live beside this one.
 
-## Commands
+## How to run, test and deploy
 
-All commands run inside `step-05-relational-databases/`.
+All commands run inside `step-05-relational-databases/`. Connection strings live only in git-ignored files:
+
+| File | Holds |
+| --- | --- |
+| `.dev.vars` | `dev` branch (`DATABASE_URL`) and `BETTER_AUTH_SECRET` |
+| `.dev.vars.test` | `test` branch (`TEST_DATABASE_URL`) |
+| `.dev.vars.step05` | `step-05` branch (`DATABASE_URL`) |
+
+All three use direct connections with `sslmode=verify-full`.
 
 | What | Command |
 | --- | --- |
+| Install | `npm install` |
 | Type-check | `npm run typecheck` |
-| Tests (own database per run on the `test` branch) | `npm test` |
+| Tests (each run creates, migrates and drops its own database on the `test` branch) | `npm test` |
+| Run locally (dev branch) | `npm run dev` |
 | Apply migrations to dev | `npm run db:migrate` |
 | Copy the demo data into a company (dev) | `npm run db:seed -- <org-id>` |
+
+Deploying, in this order:
+
+1. **Migrate the `step-05` branch:** `node --env-file=.dev.vars.step05 scripts/migrate.ts`
+2. **Set up the sign-in tables in the deployed D1:** `npx wrangler d1 migrations apply learn-mcp-step-05-auth --remote`
+3. **Deploy:** `npx wrangler deploy`
+4. **Set the secrets,** each one typed at its prompt and never in a chat: `npx wrangler secret put BETTER_AUTH_SECRET` (a new random value) and `npx wrangler secret put DATABASE_URL` (the `step-05` branch string). Each `secret put` redeploys the Worker by itself.
+5. **Sign up** through Claude, find your org id, and seed your company (see "Seed your own company" below).
+6. **Check `/mcp`:** `curl.exe -i -X POST https://learn-mcp-step-05.kiranahmed-dev.workers.dev/mcp -H "content-type: application/json" -d "{}"` should answer 401 with a `WWW-Authenticate: Bearer resource_metadata=...` header.
+
+## What was built and why
+
+- **Neon Postgres as the business database, through `pg` (node-postgres).** `pg` is the driver Neon recommends with Hyperdrive, which step 6 adds, so the code barely changes then.
+  - `src/db/client.ts` opens one connection per call and always closes it, because a Worker must not keep connections in memory between requests.
+  - Every `Client` has an error listener, so a dropped connection is logged instead of crashing the request.
+- **Our own migration runner (`scripts/migrate.ts`).** It's one short file of plain SQL.
+  - It applies `db/migrations/NNNN_*.sql` in order, each file in its own transaction.
+  - It records each file with a checksum in `schema_migrations`, so a file never runs twice and an edited old file is refused.
+  - An advisory lock stops two runs from clashing. The same files build every branch.
+- **Migrations 0001 to 0005:** the `staging` and `sales` schemas, the flat spreadsheet, and the 1NF, 2NF and 3NF steps (walkthrough below).
+- **Three read-only tools.** Each runs fixed SQL for the signed-in user's company only, with the company from `requireIdentity()` and never from tool input. No tool accepts SQL.
+  - `describe_schema`: each table's purpose, columns, primary, unique and foreign keys, and the company's row counts. It can show the normalized design, the flat one or both.
+  - `answer_business_question`: ten named questions (`monthly_revenue`, `average_order_value`, `top_products`, `slow_products`, `revenue_by_category`, `top_customers`, `revenue_by_city`, `largest_orders`, `inactive_customers`, `sales_by_weekday`), with an optional date range and limit.
+  - `compare_designs`: runs a question on the flat spreadsheet and on the normalized tables side by side, and explains the differences (packed cells, a customer with two cities).
+- **A seed script (`scripts/seed-company.ts`).** It copies the demo company's data into a real company by org id, in one transaction, and is safe to run twice.
+- **Tests that hit real Postgres, not a mock.** A mock can't catch a wrong SQL statement.
 
 ## From a spreadsheet to 3NF
 
@@ -114,14 +155,14 @@ Every foreign key also includes `org_id`, so it points at a row of the same comp
 
 The sample data belongs to the demo company `org_demo_stockroom`. To see it when signed in, copy it into your own company:
 
-1. **Deploy and sign up** through Claude or ChatGPT, which creates your company in the step 5 D1.
-2. **Find your org id** with this read-only query against the deployed D1, using your sign-up email. It's a `--remote` command, so run it yourself:
+1. **Sign up** through Claude or ChatGPT, which creates your company in the step 5 D1.
+2. **Find your org id** with this read-only query against the deployed D1, using your sign-up email:
 
    ```powershell
    npx wrangler d1 execute learn-mcp-step-05-auth --remote --command "SELECT o.id, o.name FROM organization o JOIN member m ON m.organizationId = o.id JOIN user u ON u.id = m.userId WHERE u.email = 'YOUR_EMAIL'"
    ```
 
-3. **Point the seed at the branch the deployed server uses (`step-05`):** put that branch's connection string in a git-ignored `.dev.vars.step05` as `DATABASE_URL=…`, then run:
+3. **Seed the branch the deployed server uses (`step-05`):**
 
    ```powershell
    node --env-file=.dev.vars.step05 scripts/seed-company.ts YOUR_ORG_ID
@@ -129,6 +170,60 @@ The sample data belongs to the demo company `org_demo_stockroom`. To see it when
 
 The seed is one transaction and safe to run twice: rows that already exist are skipped. On dev, the same thing is `npm run db:seed -- YOUR_ORG_ID`.
 
+## Test results
+
+**Automated (`npm test`): 75 tests in 11 files, all passing.** The typecheck is clean.
+
+- **The migration runner:** applies files in order, a second run applies nothing, a failing file is fully rolled back, an edited file is refused, and a badly named file is refused.
+- **The Worker's connection:** reaches its own test database and sees both schemas, and a failed query doesn't break the next one.
+- **The flat sheet and 1NF to 3NF:** a year of data, Bilal Traders' two cities and the 4 packed cells. The same 610 lines and $15,833.40 survive every step, and the price copy holds when a catalog price changes.
+- **Constraints:** cross-company foreign keys are refused, and CHECK and UNIQUE work.
+- **The seed script:** copies every demo row, adds nothing on a second run, and refuses a malformed id or the demo company itself.
+- **The tools:** all ten questions answer, the revenue totals match, date ranges and limits work, and a question that isn't on the list, such as a SQL string, is refused. `describe_schema` reports the right keys, `compare_designs` finds both anomalies, and every tool is marked read-only.
+- **Tenant isolation:**
+  - A user from an empty company gets no rows from any tool.
+  - A second company's order (with the same order ID, SO-1001) never shows up in the demo company's answers, and that company sees only its own order.
+  - `list_company_members` stays admin-only.
+
+**Live checks:**
+
+- **Deploy:** `step-05` is migrated with the same data as dev. The deployed Worker has only `AUTH_DB` and `BETTER_AUTH_URL` bound (no KV), and both secrets are set.
+- **`/mcp` without a token:** 401 with `WWW-Authenticate: Bearer resource_metadata=...`. The protected-resource and sign-in server metadata both answer 200.
+- **Seed:** my company was seeded with 605 flat rows, 5 categories, 12 products, 8 customers, 305 orders and 610 lines.
+
+**Screenshots:**
+
+| File | Shows |
+| --- | --- |
+| `claude.png` | Claude calling `describe_schema` and explaining the tables, keys and why the company is in every key |
+| `claude-business.png` | Claude answering "top 5 products by revenue and each category's share" through `answer_business_question` |
+| `claude-two-cities.png` | Claude using `compare_designs` to explain why the old spreadsheet gave Bilal Traders two cities (an update anomaly) and how the `customers` table prevents it |
+| `chatgpt.png` | ChatGPT with the Stockroom step 05 connector explaining the 3NF design, asked together with the top 3 customers |
+| `chatgpt-business.png` | The rest of that ChatGPT answer: the top 3 customers by all-time revenue from `answer_business_question` (Al-Noor Mart, Karachi, 61 orders, 3,188.40; City Cash & Carry, Faisalabad, 60 orders, 3,113.45; Crescent Grocers, Lahore, 31 orders, 1,838.00) |
+
+## Problems we hit and how we fixed them
+
+- **`pg-cloudflare` in tests ("CloudflareSocket is not a constructor").**
+  - **Cause:** `pg` loads its Workers socket with `require("pg-cloudflare")`. That package serves the real code only under the `workerd` condition and an empty file otherwise. `wrangler dev` and deploy pick the real file, but the test runner picked the empty one for `require`.
+  - **Fix:** a small test-only Vite plugin in `vitest.config.ts` points `pg-cloudflare` at its real file. It had to sit in the root config, because the Workers pool resolves `require()` through the root config's plugins. Deployed code was never affected.
+- **`sslmode` warning.**
+  - **Cause:** `pg` warned that `sslmode=require` is treated as `verify-full`, the strict certificate check, and that this will change in pg v9.
+  - **Fix:** all connection strings and both `.example` files now say `sslmode=verify-full`, which is what really happens and keeps working after the change.
+- **First sign-up failed with "Failed to fetch".**
+  - **What happened:** the first try at "Create account" on the live sign-in page failed in the browser. `wrangler tail` was started afterwards, and the second try worked: sign-up, consent and Claude's first `/mcp` calls all ended "Ok", with no errors.
+  - **Cause:** unknown, because the failed request happened before the tail was connected. One possible cause is that the page was opened while the secrets were still rolling out, since each `secret put` redeploys the Worker, but that was never confirmed.
+  - **Lesson:** start `wrangler tail` before retrying, so the failing request is captured.
+- **The city rule for Bilal Traders.**
+  - **In 0002:** my first rule for the "half-moved" customer ("even-numbered orders still say Lahore") never fired, because all of Bilal Traders' order numbers happen to be odd. The new `flat-sales` test caught it, and the rule became "order number plus line number is even" before 0002 ever reached dev.
+  - **At 2NF:** the result is that 20 orders have lines that disagree about the city, so `orders_2nf` has to choose one per order. It keeps the first line's.
+  - **At 3NF:** the migration records the confirmed city, Islamabad, on purpose, because normalizing can't tell which copy was true.
+- **Smaller fixes:**
+  - **Connections that failed to open:** `connect()` moved inside `try`, so a connection that fails halfway is still closed.
+  - **Log noise:** the harmless "socket has been closed" message after we close a connection is no longer logged.
+  - **Isolation tests:** the older database tests now count only the demo company, so the isolation test's second company can't upset them.
+
 ## Reflection
 
-_(Three lines in your own words: what I learned, what was hard and how I got past it, what I will learn next on my own.)_
+I learned how to take a messy sales spreadsheet through 1NF, 2NF and 3NF, and why unit_price stays on each order line as a copy on purpose.
+The hardest part was the database tests failing with "CloudflareSocket is not a constructor" and setting secrets without breaking the clipboard; I got past it by reading the error with Claude and typing the secret command by hand.
+Next I want to learn how Hyperdrive and row-level security in Neon make these tools faster and safer.
