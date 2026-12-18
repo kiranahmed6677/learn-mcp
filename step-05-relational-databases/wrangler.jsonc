@@ -16,14 +16,6 @@
   "workers_dev": true,
   // No per-upload preview addresses: only the deployed version is reachable.
   "preview_urls": false,
-  // Temporary: the notes tools still use this binding until step 5 replaces them
-  // with Neon sales data. No id on purpose, so it never points at step 4's
-  // namespace; local dev and tests get an in-memory KV. Remove it with the notes.
-  "kv_namespaces": [
-    {
-      "binding": "NOTES"
-    }
-  ],
   // Cloudflare D1, used only for auth data (users, sessions, companies, OAuth clients).
   "d1_databases": [
     {

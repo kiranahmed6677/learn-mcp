@@ -76,7 +76,7 @@ const selectCompany = () =>
 const consent = () =>
   page(
     "Allow access?",
-    `<p><strong id="client"></strong> wants to use your Stockroom notes as you.</p>
+    `<p><strong id="client"></strong> wants to use your company's Stockroom sales data as you.</p>
 <p>After you choose, you'll be sent to <strong id="dest"></strong>.</p>
 <p>Permissions: <span id="scope"></span></p>
 <form><button type="button" id="allow">Allow</button><button type="button" id="deny">Deny</button></form>`,
