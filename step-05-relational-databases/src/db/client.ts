@@ -22,8 +22,9 @@ export async function withClient<T>(fn: (client: Client) => Promise<T>): Promise
   // a restart) is an unhandled 'error' event that crashes the request. With
   // one, it is logged and the query in flight fails with a normal error.
   client.on("error", (error) => console.error("postgres client error", error));
-  await client.connect();
   try {
+    // Inside try, so a connection that fails halfway (a timeout) is closed too.
+    await client.connect();
     return await fn(client);
   } finally {
     await client.end();

@@ -43,8 +43,8 @@ export async function migrate(
 
   const client = new pg.Client({ connectionString });
   client.on("error", (error) => console.error("postgres client error", error));
-  await client.connect();
   try {
+    await client.connect();
     // Session-level lock: released when the connection ends, even after an error.
     await client.query("SELECT pg_advisory_lock($1)", [LOCK_ID]);
     await client.query(`

@@ -36,8 +36,8 @@ export function urlForDatabase(serverUrl: string, database: string): string {
 async function onServer<T>(serverUrl: string, fn: (client: pg.Client) => Promise<T>): Promise<T> {
   const client = new pg.Client({ connectionString: serverUrl });
   client.on("error", (error) => console.error("postgres client error", error));
-  await client.connect();
   try {
+    await client.connect();
     return await fn(client);
   } finally {
     await client.end();
