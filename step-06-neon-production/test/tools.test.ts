@@ -41,7 +41,9 @@ describe("tool list", () => {
       "answer_business_question",
       "compare_designs",
       "describe_schema",
+      "get_sales_summary",
       "list_company_members",
+      "list_orders",
     ]);
     // Every tool here only reads.
     for (const tool of tools as { name: string; annotations?: { readOnlyHint?: boolean } }[]) {

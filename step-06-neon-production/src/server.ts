@@ -2,7 +2,9 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
 import { registerCompareDesigns } from "./tools/compare-designs";
 import { registerDescribeSchema } from "./tools/describe-schema";
+import { registerGetSalesSummary } from "./tools/get-sales-summary";
 import { registerListCompanyMembers } from "./tools/list-company-members";
+import { registerListOrders } from "./tools/list-orders";
 
 /**
  * The per-request factory. createMcpHandler calls this once for every request,
@@ -18,6 +20,8 @@ export function createServer(): McpServer {
   // Read-only sales tools. Each runs fixed SQL for the caller's company only;
   // none accepts SQL from the model.
   registerDescribeSchema(server);
+  registerGetSalesSummary(server);
+  registerListOrders(server);
   registerAnswerBusinessQuestion(server);
   registerCompareDesigns(server);
 

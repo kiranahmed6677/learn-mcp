@@ -41,6 +41,13 @@ describe("tenant isolation: the sales tools", () => {
       else expect(rows, question).toEqual([]);
     }
 
+    const orders = await callTool(token, "list_orders", {});
+    expect(orders.structuredContent).toEqual({ orders: [], matchingOrders: 0, nextCursor: null });
+    for (const groupBy of ["month", "product", "customer"]) {
+      const summary = await callTool(token, "get_sales_summary", { groupBy });
+      expect(summary.structuredContent, groupBy).toMatchObject({ totals: { orders: 0, revenue: 0, averageOrderValue: 0 }, rows: [] });
+    }
+
     const schema = await callTool(token, "describe_schema", { design: "all" });
     for (const t of schema.structuredContent.tables as { table: string; rowsForYourCompany: number }[]) {
       expect(t.rowsForYourCompany, t.table).toBe(0);
@@ -68,6 +75,33 @@ describe("tenant isolation: the sales tools", () => {
     // Same order id SO-1001 in both companies: each sees only its own.
     const otherLargest = await callTool(otherUser.token, "answer_business_question", { question: "largest_orders", limit: 50 });
     expect(otherLargest.structuredContent.rows).toHaveLength(1);
+
+    const otherOrders = await callTool(otherUser.token, "list_orders", {});
+    expect(otherOrders.structuredContent).toEqual({
+      orders: [{ orderId: "SO-1001", orderDate: "2026-03-14", customer: "Secret Customer", lines: 1, total: 99999 }],
+      matchingOrders: 1,
+      nextCursor: null,
+    });
+    for (const filter of [{ customer: "secret" }, { product: "secret" }]) {
+      const found = await callTool(demoUser.token, "list_orders", filter);
+      expect(found.structuredContent.matchingOrders).toBe(0);
+    }
+    for (const groupBy of ["month", "product", "customer"]) {
+      const demoSummary = await callTool(demoUser.token, "get_sales_summary", { groupBy, limit: 24 });
+      expect(demoSummary.structuredContent.totals.revenue, groupBy).toBe(15833.4);
+      expect(JSON.stringify(demoSummary.structuredContent)).not.toContain("Secret");
+      const otherSummary = await callTool(otherUser.token, "get_sales_summary", { groupBy });
+      expect(otherSummary.structuredContent.totals, groupBy).toEqual({ orders: 1, revenue: 99999, averageOrderValue: 99999 });
+    }
+  });
+
+  it("a cursor from one company shows nothing of it to another company", async () => {
+    const demoUser = await createTestUser("member", DEMO);
+    const otherUser = await createTestUser("member", otherOrg);
+    const page = await callTool(demoUser.token, "list_orders", { limit: 5 });
+    // The cursor only marks a place, so the other company continues in its own list.
+    const stolen = await callTool(otherUser.token, "list_orders", { limit: 5, cursor: page.structuredContent.nextCursor });
+    expect(stolen.structuredContent.orders.map((o: { customer: string }) => o.customer)).toEqual(["Secret Customer"]);
   });
 });
 
