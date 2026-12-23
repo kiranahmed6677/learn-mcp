@@ -1,7 +1,7 @@
 // The migration runner: applies db/migrations/NNNN_name.sql to a Postgres
 // database, in number order, once each.
 //
-//   npm run db:migrate         migrates the database in .dev.vars (your step-06-dev branch)
+//   npm run db:migrate         migrates the database in .dev.vars.dev (your step-06-dev branch)
 //
 // Why our own runner and not a tool: it is one short file you can read, it runs
 // plain SQL (so you see every statement), and the same files build every Neon
@@ -96,11 +96,11 @@ export function describeTarget(connectionString: string): string {
   return `${url.hostname}${url.pathname}`;
 }
 
-// Run from the command line: node --env-file=.dev.vars scripts/migrate.ts
+// Run from the command line: node --env-file=.dev.vars.dev scripts/migrate.ts
 if (import.meta.main) {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
-    console.error("DATABASE_URL is not set. Add your Neon step-06-dev branch's connection string to .dev.vars (see .dev.vars.example).");
+    console.error("DATABASE_URL is not set. Add your Neon step-06-dev branch's connection string to .dev.vars.dev (see .dev.vars.dev.example).");
     process.exit(1);
   }
   console.log(`migrating ${describeTarget(connectionString)}`);

@@ -1,8 +1,15 @@
 import { env, exports } from "cloudflare:workers";
+import type { Client } from "pg";
 import { auth } from "../src/auth/auth";
+import { withConnection } from "../src/db/client";
 
 export const BASE_URL = "http://localhost:8787";
 export const MCP_URL = `${BASE_URL}/mcp`;
+
+/** Connects as the database owner, to prepare or check data. The Worker itself never can. */
+export function asOwner<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+  return withConnection((env as unknown as { TEST_OWNER_DATABASE_URL: string }).TEST_OWNER_DATABASE_URL, fn);
+}
 
 export interface TestUser {
   userId: string;

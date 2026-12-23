@@ -1,7 +1,7 @@
 // Copies the demo company's sample sales into your own company, so your
 // signed-in account sees data when it calls the sales tools.
 //
-//   npm run db:seed -- <your-org-id>      (seeds the database in .dev.vars)
+//   npm run db:seed -- <your-org-id>      (seeds the database in .dev.vars.dev)
 //
 // Your org id is your company's id in the step 6 D1 sign-in database (see
 // NOTES.md, "Seed your own company"). It is an input here, never guessed.
@@ -95,12 +95,12 @@ export async function seedCompany(
   return added;
 }
 
-// Run from the command line: node --env-file=.dev.vars scripts/seed-company.ts <org-id>
+// Run from the command line: node --env-file=.dev.vars.dev scripts/seed-company.ts <org-id>
 if (import.meta.main) {
   const connectionString = process.env.DATABASE_URL;
   const orgId = process.argv[2];
   if (!connectionString || !orgId) {
-    console.error("Usage: npm run db:seed -- <your-org-id>   (DATABASE_URL comes from .dev.vars)");
+    console.error("Usage: npm run db:seed -- <your-org-id>   (DATABASE_URL comes from .dev.vars.dev)");
     process.exit(1);
   }
   console.log(`seeding company ${orgId} on ${describeTarget(connectionString)}`);

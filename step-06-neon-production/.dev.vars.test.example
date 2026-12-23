@@ -6,3 +6,6 @@
 # so the role in this string needs permission to create databases (Neon's
 # default owner role has it).
 TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=verify-full
+
+# `npm run db:connector-password -- .dev.vars.test` adds CONNECTOR_DATABASE_URL
+# below: the stockroom_connector role, which the Worker under test connects as.

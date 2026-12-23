@@ -26,8 +26,10 @@ export default defineConfig({
                 BETTER_AUTH_URL: "http://localhost:8787",
                 // Better Auth's tables, applied to the test D1 by test/apply-migrations.ts.
                 TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
-                // This run's own Postgres database, made by scripts/test-database.ts.
-                DATABASE_URL: runDatabaseUrl(),
+                // This run's own Postgres database (scripts/test-database.ts), as the
+                // owner. Only the tests use it (asOwner in test/helpers.ts); the
+                // Worker has just its HYPERDRIVE binding, as the connector role.
+                TEST_OWNER_DATABASE_URL: ownerDatabaseUrl(),
               },
             },
           })),
@@ -71,8 +73,8 @@ function pgCloudflareForRequire(): Plugin {
   };
 }
 
-function runDatabaseUrl(): string {
-  const url = process.env.STEP06_TEST_DATABASE_URL;
+function ownerDatabaseUrl(): string {
+  const url = process.env.STEP06_TEST_OWNER_DATABASE_URL;
   if (!url) throw new Error("No test database: scripts/test-database.ts (the globalSetup) didn't run or failed.");
   return url;
 }

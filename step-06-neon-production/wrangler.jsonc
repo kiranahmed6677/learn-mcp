@@ -26,6 +26,15 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Cloudflare Hyperdrive: pooled connections to the step-06 Neon branch, as the
+  // stockroom_connector role, with query caching off. Its cache doesn't see which
+  // company a transaction is for, so it could hand one company another's rows.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "6347287c691c44ae8d844a165cddc4a2"
+    }
+  ],
   "observability": {
     "enabled": true
   },

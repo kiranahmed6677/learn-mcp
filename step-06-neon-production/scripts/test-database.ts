@@ -2,7 +2,8 @@
 //
 // Your Neon "step-06-test" branch (TEST_DATABASE_URL in .dev.vars.test) is only the
 // place the databases live. Each run creates a new database there, applies the
-// migrations, hands its URL to the Worker under test, and drops it at the end.
+// migrations, points the Worker under test at it, and drops it at the end.
+// The Worker connects as stockroom_connector, the same weak role as in production.
 // Tests hit real Postgres, not a mock, so a wrong SQL statement fails a test,
 // and two runs (yours and CI's) never share data.
 
@@ -23,6 +24,13 @@ export function testServerUrl(): string {
         "then copy .dev.vars.test.example to .dev.vars.test and put that branch's connection string in it.",
     );
   }
+  return url;
+}
+
+/** The test branch's stockroom_connector login, made by `npm run db:connector-password`. */
+function connectorServerUrl(): string {
+  const url = process.env.CONNECTOR_DATABASE_URL;
+  if (!url) throw new Error("No CONNECTOR_DATABASE_URL in .dev.vars.test. Run: npm run db:connector-password -- .dev.vars.test");
   return url;
 }
 
@@ -61,6 +69,7 @@ export async function dropDatabase(serverUrl: string, name: string): Promise<voi
 // function runs once after the last test.
 export default async function setup(): Promise<() => Promise<void>> {
   const serverUrl = testServerUrl();
+  const connectorUrl = connectorServerUrl();
   const db = await createDatabase(serverUrl, "step06_test");
   try {
     await migrate(db.url, undefined, () => {});
@@ -68,7 +77,9 @@ export default async function setup(): Promise<() => Promise<void>> {
     await dropDatabase(serverUrl, db.name);
     throw error;
   }
-  // vitest.config.ts reads this and passes it to the Worker as DATABASE_URL.
-  process.env.STEP06_TEST_DATABASE_URL = db.url;
+  // Wrangler reads this one and connects the Worker's HYPERDRIVE binding to it.
+  process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = urlForDatabase(connectorUrl, db.name);
+  // vitest.config.ts hands this one to the tests, to prepare and check data as the owner.
+  process.env.STEP06_TEST_OWNER_DATABASE_URL = db.url;
   return () => dropDatabase(serverUrl, db.name);
 }

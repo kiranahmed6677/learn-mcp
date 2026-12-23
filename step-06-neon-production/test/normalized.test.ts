@@ -1,12 +1,12 @@
 import type { Client } from "pg";
 import { describe, expect, it } from "vitest";
-import { withClient } from "../src/db/client";
+import { asOwner } from "./helpers";
 
 const DEMO = "org_demo_stockroom";
 
 /** Runs fn in a transaction that is always rolled back, so tests leave no trace. */
 function rolledBack<T>(fn: (c: Client) => Promise<T>): Promise<T> {
-  return withClient(async (c) => {
+  return asOwner(async (c) => {
     await c.query("BEGIN");
     try {
       return await fn(c);
@@ -17,7 +17,7 @@ function rolledBack<T>(fn: (c: Client) => Promise<T>): Promise<T> {
 }
 
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
-  const { rows } = await withClient((c) => c.query(sql, params));
+  const { rows } = await asOwner((c) => c.query(sql, params));
   return rows[0] as T;
 }
 

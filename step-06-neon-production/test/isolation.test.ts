@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withClient } from "../src/db/client";
 import { QUESTION_NAMES } from "../src/sales/questions";
-import { callTool, createTestUser } from "./helpers";
+import { asOwner, callTool, createTestUser } from "./helpers";
 
 const DEMO = "org_demo_stockroom";
 
@@ -11,7 +10,7 @@ describe("tenant isolation: the sales tools", () => {
   const otherOrg = `org_iso_${crypto.randomUUID().slice(0, 8)}`;
 
   beforeAll(async () => {
-    await withClient(async (c) => {
+    await asOwner(async (c) => {
       await c.query("BEGIN");
       await c.query("INSERT INTO sales.categories (org_id, category_id, name) VALUES ($1, 1, 'Secret Category')", [otherOrg]);
       await c.query("INSERT INTO sales.products (org_id, product_id, category_id, name, list_price) VALUES ($1, 1, 1, 'Secret Product', 99999)", [otherOrg]);
@@ -23,7 +22,7 @@ describe("tenant isolation: the sales tools", () => {
   });
 
   afterAll(async () => {
-    await withClient(async (c) => {
+    await asOwner(async (c) => {
       for (const table of ["sales.order_items", "sales.orders", "sales.customers", "sales.products", "sales.categories"]) {
         await c.query(`DELETE FROM ${table} WHERE org_id = $1`, [otherOrg]);
       }
