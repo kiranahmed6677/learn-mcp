@@ -4,7 +4,7 @@ import { createTestUser, MCP_URL } from "./helpers";
 
 describe("tool list", () => {
   // The KV notes tools are gone in step 5; the read-only sales tools replace them.
-  it("serves the sales tools and the admin tool, and no notes tools", async () => {
+  it("serves the sales tools and the admin tool, and marks the one that writes", async () => {
     const { token } = await createTestUser();
     const response = await exports.default.fetch(MCP_URL, {
       method: "POST",
@@ -40,14 +40,19 @@ describe("tool list", () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       "answer_business_question",
       "compare_designs",
+      "create_order",
       "describe_schema",
       "get_sales_summary",
       "list_company_members",
       "list_orders",
     ]);
-    // Every tool here only reads.
-    for (const tool of tools as { name: string; annotations?: { readOnlyHint?: boolean } }[]) {
-      expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
+    // Clients use these hints to decide when to ask the user first.
+    for (const tool of tools as { name: string; annotations?: Record<string, boolean> }[]) {
+      if (tool.name === "create_order") {
+        expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
+      } else {
+        expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
+      }
     }
   });
 });

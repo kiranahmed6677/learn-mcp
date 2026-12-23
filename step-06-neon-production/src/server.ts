@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
 import { registerCompareDesigns } from "./tools/compare-designs";
+import { registerCreateOrder } from "./tools/create-order";
 import { registerDescribeSchema } from "./tools/describe-schema";
 import { registerGetSalesSummary } from "./tools/get-sales-summary";
 import { registerListCompanyMembers } from "./tools/list-company-members";
@@ -24,6 +25,9 @@ export function createServer(): McpServer {
   registerListOrders(server);
   registerAnswerBusinessQuestion(server);
   registerCompareDesigns(server);
+
+  // The one tool that writes: a new order, in one transaction.
+  registerCreateOrder(server);
 
   // Admin-only: checks the caller's current role on every call.
   registerListCompanyMembers(server);

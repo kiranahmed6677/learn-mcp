@@ -48,3 +48,18 @@ export async function withConnection<T>(connectionString: string, fn: (client: C
     await client.end();
   }
 }
+
+/** Runs `fn` in one transaction: everything it writes is saved, or nothing is. */
+export async function inTransaction<T>(client: Client, fn: () => Promise<T>): Promise<T> {
+  await client.query("BEGIN");
+  try {
+    const result = await fn();
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    // If the connection itself broke, ROLLBACK fails too, but Postgres then
+    // rolls back by itself. Keep the first error: it says what went wrong.
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  }
+}

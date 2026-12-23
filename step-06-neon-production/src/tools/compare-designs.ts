@@ -18,12 +18,15 @@ const FLAT_CLEAN = `
     WHERE org_id = $1 AND position(';' IN unit_price) = 0 AND position(';' IN quantity) = 0
   )`;
 
+// Orders made with create_order never were in the spreadsheet. Leave them out
+// here, or the two designs would seem to disagree about them.
 const NORMALIZED_LINES = `
   WITH lines AS (
     SELECT o.order_date, i.product_id, i.quantity * i.unit_price AS amount
     FROM sales.orders o
     JOIN sales.order_items i ON i.org_id = o.org_id AND i.order_id = o.order_id
     WHERE o.org_id = $1
+      AND EXISTS (SELECT 1 FROM staging.flat_sales f WHERE f.org_id = $1 AND f.order_id = o.order_id)
   )`;
 
 const COMPARISONS = {
@@ -97,7 +100,7 @@ export function registerCompareDesigns(server: McpServer): void {
     {
       title: "Compare the flat and normalized designs",
       description:
-        "Run the same question against the original flat sales spreadsheet and against the normalized (3NF) tables, side by side, and explain where and why they disagree (several products in one cell, a customer with two cities, and so on). Use this when the user asks why the database was normalized, what was wrong with the old spreadsheet, or why a number differs between the two. For everyday sales questions, use answer_business_question instead. Covers only the signed-in user's company.",
+        "Run the same question against the original flat sales spreadsheet and against the normalized (3NF) tables, side by side, and explain where and why they disagree (several products in one cell, a customer with two cities, and so on). Use this when the user asks why the database was normalized, what was wrong with the old spreadsheet, or why a number differs between the two. It compares only the orders that were in the spreadsheet, so newer orders are left out. For everyday sales questions, use answer_business_question instead. Covers only the signed-in user's company.",
       inputSchema,
       outputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -148,7 +151,7 @@ export function registerCompareDesigns(server: McpServer): void {
           );
         }
       }
-      if (rows.length === 0) anomalies.push("This company has no sales data yet, so there is nothing to compare.");
+      if (rows.length === 0) anomalies.push("This company has no orders from the old spreadsheet, so there is nothing to compare.");
       else if (anomalies.length === 0) anomalies.push("Both designs give the same answer for this question.");
 
       const text = [
