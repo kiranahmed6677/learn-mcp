@@ -1,0 +1,28 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
+import { registerCompareDesigns } from "./tools/compare-designs";
+import { registerDescribeSchema } from "./tools/describe-schema";
+import { registerListCompanyMembers } from "./tools/list-company-members";
+
+/**
+ * The per-request factory. createMcpHandler calls this once for every request,
+ * so each request gets its own McpServer and nothing is shared between users.
+ * Business data lives in Neon Postgres (src/db/client.ts); sign-in data in D1.
+ */
+export function createServer(): McpServer {
+  const server = new McpServer({
+    name: "learn-mcp-step-06",
+    version: "1.0.0",
+  });
+
+  // Read-only sales tools. Each runs fixed SQL for the caller's company only;
+  // none accepts SQL from the model.
+  registerDescribeSchema(server);
+  registerAnswerBusinessQuestion(server);
+  registerCompareDesigns(server);
+
+  // Admin-only: checks the caller's current role on every call.
+  registerListCompanyMembers(server);
+
+  return server;
+}

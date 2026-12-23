@@ -1,0 +1,3 @@
+# The root .gitignore hides every .dev.vars.* file. This placeholder file has
+# no secrets, so commit it; the real .dev.vars.test stays ignored.
+!.dev.vars.test.example
