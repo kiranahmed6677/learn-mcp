@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { requireIdentity } from "../auth/identity";
-import { withClient } from "../db/client";
+import { forTenant } from "../db/client";
 import { COUNT_ORDERS_SQL, decodeCursor, encodeCursor, filterParams, LIST_ORDERS_SQL } from "../sales/orders";
 import { databaseError, toolError } from "./errors";
 import { markdownTable } from "./format";
@@ -57,8 +56,6 @@ export function registerListOrders(server: McpServer): void {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ limit, cursor, ...filters }, ctx) => {
-      // The company comes from the verified token, never from the arguments.
-      const { orgId } = requireIdentity(ctx);
       const problem = dateRangeProblem(filters.from, filters.to);
       if (problem) return toolError(problem);
 
@@ -73,7 +70,7 @@ export function registerListOrders(server: McpServer): void {
 
       let rows: z.infer<typeof orderSchema>[], matchingOrders: number;
       try {
-        ({ rows, matchingOrders } = await withClient(async (c) => {
+        ({ rows, matchingOrders } = await forTenant(ctx, async (c, orgId) => {
           const params = filterParams(orgId, filters);
           const count = await c.query<{ n: number }>(COUNT_ORDERS_SQL, params);
           // One row more than the page, to know whether there is a next page.

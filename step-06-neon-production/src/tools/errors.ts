@@ -1,4 +1,5 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import { errorCode } from "../db/client";
 
 /**
  * A tool error the model can read and act on. Returning isError: true (instead
@@ -14,11 +15,11 @@ export function toolError(text: string): CallToolResult {
 }
 
 /**
- * Logs the real database failure for us, and gives the model a safe, actionable
- * message. The real error can contain table names or SQL, which the model and
- * the user don't need to see.
+ * Logs which tool failed and the error's code, and gives the model a safe,
+ * actionable message. The full error can quote a customer's row or the SQL, so
+ * it goes neither to the model nor to our logs (book lesson 19.10).
  */
 export function databaseError(tool: string, error: unknown, advice: string): CallToolResult {
-  console.error(`${tool}: database call failed`, error);
-  return toolError(`The sales database couldn't be reached. ${advice}`);
+  console.error(`${tool}: database call failed`, errorCode(error));
+  return toolError(`The sales database didn't complete the request. It may be waking up after a quiet time. ${advice}`);
 }

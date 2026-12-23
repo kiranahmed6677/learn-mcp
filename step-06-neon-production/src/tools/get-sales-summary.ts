@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { requireIdentity } from "../auth/identity";
-import { withClient } from "../db/client";
+import { forTenant } from "../db/client";
 import { QUESTIONS } from "../sales/questions";
 import { databaseError, toolError } from "./errors";
 import { cellSchema, markdownTable, type Row } from "./format";
@@ -51,16 +50,14 @@ export function registerGetSalesSummary(server: McpServer): void {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ groupBy, from, to, limit }, ctx) => {
-      // The company comes from the verified token, never from the arguments.
-      const { orgId } = requireIdentity(ctx);
       const problem = dateRangeProblem(from, to);
       if (problem) return toolError(problem);
 
       const { question, order } = BREAKDOWNS[groupBy];
-      const params: unknown[] = [orgId, from ?? null, to ?? null];
       let totals: z.infer<typeof totalsSchema>, all: Row[];
       try {
-        ({ totals, all } = await withClient(async (c) => {
+        ({ totals, all } = await forTenant(ctx, async (c, orgId) => {
+          const params: unknown[] = [orgId, from ?? null, to ?? null];
           const sums = await c.query<{ orders: number; revenue: number; average_order_value: number }>(
             QUESTIONS.average_order_value.sql,
             params,

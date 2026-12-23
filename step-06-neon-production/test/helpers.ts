@@ -11,6 +11,14 @@ export function asOwner<T>(fn: (client: Client) => Promise<T>): Promise<T> {
   return withConnection((env as unknown as { TEST_OWNER_DATABASE_URL: string }).TEST_OWNER_DATABASE_URL, fn);
 }
 
+/**
+ * Connects exactly as the Worker does, but with no company set (forTenant sets
+ * it for tools). That is the connector role, except in test/queries/.
+ */
+export function asWorker<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+  return withConnection(env.HYPERDRIVE.connectionString, fn);
+}
+
 export interface TestUser {
   userId: string;
   orgId: string;
@@ -39,13 +47,8 @@ export async function createTestUser(role: string = "admin", orgId: string = cry
   return { userId, orgId, token: await mintToken({ sub: userId, org_id: orgId }) };
 }
 
-/** Calls a tool as a signed-in user and returns the JSON-RPC result. */
-export async function callTool(
-  token: string,
-  name: string,
-  args: Record<string, unknown> = {},
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each tool's output has its own shape
-): Promise<{ isError?: boolean; content: { type: string; text: string }[]; structuredContent?: any }> {
+/** Sends one MCP request as a signed-in user and returns the JSON-RPC result. */
+async function request<T>(token: string, method: string, params: Record<string, unknown>): Promise<T> {
   const response = await exports.default.fetch(MCP_URL, {
     method: "POST",
     headers: {
@@ -55,16 +58,15 @@ export async function callTool(
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "mcp-protocol-version": "2026-07-28",
-      "mcp-method": "tools/call",
-      "mcp-name": name,
+      "mcp-method": method,
+      ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
     },
     body: JSON.stringify({
       jsonrpc: "2.0",
       id: 1,
-      method: "tools/call",
+      method,
       params: {
-        name,
-        arguments: args,
+        ...params,
         _meta: {
           "io.modelcontextprotocol/protocolVersion": "2026-07-28",
           "io.modelcontextprotocol/clientCapabilities": {},
@@ -73,8 +75,28 @@ export async function callTool(
       },
     }),
   });
-  if (response.status !== 200) throw new Error(`tools/call ${name}: HTTP ${response.status} ${await response.text()}`);
-  return ((await response.json()) as { result: never }).result;
+  const text = await response.text();
+  if (response.status !== 200) throw new Error(`${method}: HTTP ${response.status} ${text}`);
+  // A reply is either plain JSON or a one-message SSE stream ("data: {...}").
+  const dataLine = text.split("\n").find((line) => line.startsWith("data: "));
+  return (JSON.parse(dataLine ? dataLine.slice("data: ".length) : text) as { result: T }).result;
+}
+
+export interface ToolResult {
+  isError?: boolean;
+  content: { type: string; text: string }[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each tool's output has its own shape
+  structuredContent?: any;
+}
+
+/** Calls a tool as a signed-in user. */
+export function callTool(token: string, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+  return request(token, "tools/call", { name, arguments: args });
+}
+
+/** The tools the server offers a signed-in user. */
+export async function listTools(token: string): Promise<{ name: string; annotations?: Record<string, boolean> }[]> {
+  return (await request<{ tools: { name: string }[] }>(token, "tools/list", {})).tools;
 }
 
 /** Signs an access token with the server's own key, as the OAuth flow would. */

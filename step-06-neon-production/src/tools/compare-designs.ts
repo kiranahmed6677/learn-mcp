@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { requireIdentity } from "../auth/identity";
-import { withClient } from "../db/client";
+import { forTenant } from "../db/client";
 import { databaseError } from "./errors";
 import { markdownTable } from "./format";
 
@@ -106,12 +105,11 @@ export function registerCompareDesigns(server: McpServer): void {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ question }, ctx) => {
-      const { orgId } = requireIdentity(ctx);
       const cmp = COMPARISONS[question];
 
       let flat: KeyValue[], normalized: KeyValue[], stats: { rows: number; packed_rows: number; customers: number };
       try {
-        ({ flat, normalized, stats } = await withClient(async (c) => ({
+        ({ flat, normalized, stats } = await forTenant(ctx, async (c, orgId) => ({
           flat: (await c.query<KeyValue>(cmp.flat, [orgId])).rows,
           normalized: (await c.query<KeyValue>(cmp.normalized, [orgId])).rows,
           stats: (await c.query<typeof stats>(STATS_SQL, [orgId])).rows[0]!,

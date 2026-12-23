@@ -12,38 +12,11 @@ export default defineConfig({
     // your Neon test branch and migrates it; drops it after the last test.
     globalSetup: ["./scripts/test-database.ts"],
     projects: [
-      {
-        // The Worker's tests run inside the Workers runtime (workerd), using the
-        // same Worker and settings as `wrangler dev` and `wrangler deploy`.
-        plugins: [
-          cloudflareTest(async () => ({
-            wrangler: { configPath: "./wrangler.jsonc" },
-            miniflare: {
-              bindings: {
-                // Test-only values, so tests never depend on your .dev.vars (CI has none).
-                // localhost, because MCP resources must be https except on loopback hosts.
-                BETTER_AUTH_SECRET: "test-only-secret-not-used-anywhere-else-0123456789",
-                BETTER_AUTH_URL: "http://localhost:8787",
-                // Better Auth's tables, applied to the test D1 by test/apply-migrations.ts.
-                TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
-                // This run's own Postgres database (scripts/test-database.ts), as the
-                // owner. Only the tests use it (asOwner in test/helpers.ts); the
-                // Worker has just its HYPERDRIVE binding, as the connector role.
-                TEST_OWNER_DATABASE_URL: ownerDatabaseUrl(),
-              },
-            },
-          })),
-        ],
-        test: {
-          name: "worker",
-          include: ["test/**/*.test.ts"],
-          setupFiles: ["./test/apply-migrations.ts"],
-          // The first request in each test file loads Better Auth and its plugins into
-          // the Workers runtime, which takes about 15 seconds the first time. 30 seconds
-          // leaves room for that without hiding a test that really hangs.
-          testTimeout: 30_000,
-        },
-      },
+      // The Worker as deployed: its database role is stockroom_connector.
+      workerProject("worker", { include: ["test/**/*.test.ts"], exclude: ["test/queries/**"] }),
+      // The same Worker connected as the owner, which skips row-level security, to
+      // check the company filter in the queries themselves (test/queries/).
+      workerProject("queries", { include: ["test/queries/**/*.test.ts"] }, () => ({ HYPERDRIVE: ownerDatabaseUrl() })),
       {
         // The migration runner is a Node script, so its tests run in Node.
         test: {
@@ -56,6 +29,44 @@ export default defineConfig({
     ],
   },
 });
+
+/**
+ * Tests that run inside the Workers runtime (workerd), using the same Worker and
+ * settings as `wrangler dev` and `wrangler deploy`.
+ */
+function workerProject(name: string, files: { include: string[]; exclude?: string[] }, hyperdrives?: () => Record<string, string>) {
+  return {
+    plugins: [
+      cloudflareTest(async () => ({
+        wrangler: { configPath: "./wrangler.jsonc" },
+        miniflare: {
+          bindings: {
+            // Test-only values, so tests never depend on your .dev.vars (CI has none).
+            // localhost, because MCP resources must be https except on loopback hosts.
+            BETTER_AUTH_SECRET: "test-only-secret-not-used-anywhere-else-0123456789",
+            BETTER_AUTH_URL: "http://localhost:8787",
+            // Better Auth's tables, applied to the test D1 by test/apply-migrations.ts.
+            TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
+            // This run's own Postgres database (scripts/test-database.ts), as the
+            // owner. Only the tests use it (asOwner in test/helpers.ts); the
+            // Worker has just its HYPERDRIVE binding.
+            TEST_OWNER_DATABASE_URL: ownerDatabaseUrl(),
+          },
+          ...(hyperdrives ? { hyperdrives: hyperdrives() } : {}),
+        },
+      })),
+    ],
+    test: {
+      name,
+      ...files,
+      setupFiles: ["./test/apply-migrations.ts"],
+      // The first request in each test file loads Better Auth and its plugins into
+      // the Workers runtime, which takes about 15 seconds the first time. 30 seconds
+      // leaves room for that without hiding a test that really hangs.
+      testTimeout: 30_000,
+    },
+  };
+}
 
 /**
  * Tests only. pg opens its TCP socket with require("pg-cloudflare"), whose

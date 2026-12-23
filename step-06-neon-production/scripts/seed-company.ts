@@ -20,47 +20,14 @@ export const DEMO_ORG_ID = "org_demo_stockroom";
 // Better Auth ids are letters and digits; allow - and _ too, and nothing else.
 const ORG_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-// Parents before children, so every foreign key finds its row. $1 is the
-// target company, $2 the demo company.
-const COPIES: { table: string; sql: string }[] = [
-  {
-    table: "staging.flat_sales",
-    sql: `INSERT INTO staging.flat_sales
-          SELECT $1, order_id, line_no, order_date, customer_name, customer_email, customer_city,
-                 product_name, product_category, unit_price, quantity
-          FROM staging.flat_sales WHERE org_id = $2
-          ON CONFLICT DO NOTHING`,
-  },
-  {
-    table: "sales.categories",
-    sql: `INSERT INTO sales.categories (org_id, category_id, name)
-          SELECT $1, category_id, name FROM sales.categories WHERE org_id = $2
-          ON CONFLICT DO NOTHING`,
-  },
-  {
-    table: "sales.products",
-    sql: `INSERT INTO sales.products (org_id, product_id, category_id, name, list_price)
-          SELECT $1, product_id, category_id, name, list_price FROM sales.products WHERE org_id = $2
-          ON CONFLICT DO NOTHING`,
-  },
-  {
-    table: "sales.customers",
-    sql: `INSERT INTO sales.customers (org_id, customer_id, name, email, city)
-          SELECT $1, customer_id, name, email, city FROM sales.customers WHERE org_id = $2
-          ON CONFLICT DO NOTHING`,
-  },
-  {
-    table: "sales.orders",
-    sql: `INSERT INTO sales.orders (org_id, order_id, customer_id, order_date)
-          SELECT $1, order_id, customer_id, order_date FROM sales.orders WHERE org_id = $2
-          ON CONFLICT DO NOTHING`,
-  },
-  {
-    table: "sales.order_items",
-    sql: `INSERT INTO sales.order_items (org_id, order_id, line_no, product_id, quantity, unit_price)
-          SELECT $1, order_id, line_no, product_id, quantity, unit_price FROM sales.order_items WHERE org_id = $2
-          ON CONFLICT DO NOTHING`,
-  },
+// Parents before children, so every foreign key finds its row.
+const TABLES = [
+  "staging.flat_sales",
+  "sales.categories",
+  "sales.products",
+  "sales.customers",
+  "sales.orders",
+  "sales.order_items",
 ];
 
 /** Copies the demo data into orgId. Returns how many rows each table gained. */
@@ -79,8 +46,30 @@ export async function seedCompany(
     await client.connect();
     await client.query("BEGIN");
     try {
-      for (const { table, sql } of COPIES) {
-        const result = await client.query(sql, [orgId, DEMO_ORG_ID]);
+      // Row-level security shows one company at a time, so first read as the
+      // demo company, then write as the target. (Neon's owner role skips
+      // row-level security; this script also works for an owner that doesn't.)
+      await setCompany(client, DEMO_ORG_ID);
+      const copies = new Map<string, string>();
+      for (const table of TABLES) {
+        // As text, so numbers pass through untouched by JavaScript.
+        const { rows } = await client.query<{ data: string }>(
+          `SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]')::text AS data FROM ${table} t WHERE org_id = $1`,
+          [DEMO_ORG_ID],
+        );
+        copies.set(table, rows[0]!.data);
+      }
+
+      await setCompany(client, orgId);
+      for (const table of TABLES) {
+        // The same rows with only the company changed.
+        const result = await client.query(
+          `INSERT INTO ${table}
+           SELECT (jsonb_populate_record(NULL::${table}, demo || jsonb_build_object('org_id', $1::text))).*
+           FROM jsonb_array_elements($2::jsonb) demo
+           ON CONFLICT DO NOTHING`,
+          [orgId, copies.get(table)],
+        );
         added[table] = result.rowCount ?? 0;
         log(`${table}: ${added[table]} row(s) added`);
       }
@@ -93,6 +82,11 @@ export async function seedCompany(
     await client.end();
   }
   return added;
+}
+
+/** Sets the company for the rest of this transaction, as forTenant does in the Worker. */
+async function setCompany(client: pg.Client, orgId: string): Promise<void> {
+  await client.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);
 }
 
 // Run from the command line: node --env-file=.dev.vars.dev scripts/seed-company.ts <org-id>

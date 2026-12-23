@@ -1,7 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { withClient } from "../src/db/client";
-import { asOwner } from "./helpers";
+import { asOwner, asWorker } from "./helpers";
 
 const ROLE = "stockroom_connector";
 
@@ -9,7 +8,7 @@ const ROLE = "stockroom_connector";
 // it in the Neon console, gives it more rights, or connects the Worker as the owner.
 describe("the connector role", () => {
   it("is the role the Worker connects as, and the Worker holds no connection string", async () => {
-    const { rows } = await withClient((c) => c.query<{ me: string }>("SELECT current_user AS me"));
+    const { rows } = await asWorker((c) => c.query<{ me: string }>("SELECT current_user AS me"));
     expect(rows[0]?.me).toBe(ROLE);
     expect(env).not.toHaveProperty("DATABASE_URL");
   });
@@ -66,6 +65,6 @@ describe("the connector role", () => {
     ["read the migration history", "SELECT * FROM public.schema_migrations"],
   ])("can't %s", async (_what, sql) => {
     // 42501 is Postgres's "insufficient privilege", which includes "must be owner".
-    await expect(withClient((c) => c.query(sql))).rejects.toMatchObject({ code: "42501" });
+    await expect(asWorker((c) => c.query(sql))).rejects.toMatchObject({ code: "42501" });
   });
 });

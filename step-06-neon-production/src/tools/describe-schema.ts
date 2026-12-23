@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { requireIdentity } from "../auth/identity";
-import { withClient } from "../db/client";
+import { forTenant } from "../db/client";
 import { databaseError } from "./errors";
 
 // The tables this tool may describe, with what each one is for. The structure
@@ -88,14 +87,13 @@ export function registerDescribeSchema(server: McpServer): void {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ design }, ctx) => {
-      const { orgId } = requireIdentity(ctx);
       const purposes: Record<string, string> =
         design === "all" ? { ...TABLES.normalized, ...TABLES.flat } : { ...TABLES[design] };
       const names = Object.keys(purposes) as TableName[];
 
       let columns, keys, counts;
       try {
-        ({ columns, keys, counts } = await withClient(async (c) => ({
+        ({ columns, keys, counts } = await forTenant(ctx, async (c, orgId) => ({
           columns: (await c.query<{ table: string; name: string; type: string; nullable: boolean }>(COLUMNS_SQL, [names])).rows,
           keys: (
             await c.query<{ table: string; kind: "p" | "u" | "f"; columns: string[]; references: string | null; ref_columns: string[] }>(

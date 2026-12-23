@@ -3,7 +3,7 @@
 // pass a date range and a limit, but never SQL.
 //
 // Every query takes the same parameters:
-//   $1  the company (org_id), always from requireIdentity(), never from input
+//   $1  the company (org_id), always from forTenant (the verified token), never from input
 //   $2  first day to include, or NULL for no lower bound
 //   $3  last day to include, or NULL for no upper bound
 //   $4  how many rows (only for questions with limited: true)

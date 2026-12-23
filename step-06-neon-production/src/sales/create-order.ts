@@ -1,7 +1,7 @@
 import type { Client } from "pg";
 
-// Records one order. Call it inside a transaction (inTransaction), so the order
-// and its lines are saved together or not at all.
+// Records one order. Call it inside forTenant with { write: true }, whose
+// transaction saves the order and its lines together or not at all.
 
 export interface NewOrder {
   /** A customer's email or full name. */
@@ -56,7 +56,7 @@ const INSERT_LINES_SQL = `
   JOIN sales.products p ON p.org_id = $1 AND p.product_id = i.product_id
   RETURNING line_no, unit_price::float8 AS "unitPrice"`;
 
-/** orgId comes from requireIdentity(), never from the order itself. */
+/** orgId comes from forTenant (the verified token), never from the order itself. */
 export async function createOrder(client: Client, orgId: string, input: NewOrder): Promise<CreateOrderResult> {
   const customers = (await client.query<{ id: string; name: string; by_email: boolean }>(CUSTOMER_SQL, [orgId, input.customer])).rows;
   const customer = customers[0];

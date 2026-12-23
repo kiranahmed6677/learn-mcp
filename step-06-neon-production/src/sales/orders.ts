@@ -9,7 +9,7 @@ import { isoDate } from "../tools/inputs";
 // The cursor says "continue after this order", which stays true.
 
 // Both queries take the same first parameters:
-//   $1  the company (org_id), always from requireIdentity(), never from input
+//   $1  the company (org_id), always from forTenant (the verified token), never from input
 //   $2  first day, $3  last day, $4  part of a customer name, $5  part of a
 //       product name; each is NULL when that filter isn't used
 const MATCHING = `

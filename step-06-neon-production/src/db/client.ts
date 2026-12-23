@@ -1,5 +1,7 @@
+import type { ServerContext } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { Client } from "pg";
+import { requireIdentity } from "../auth/identity";
 
 // The Worker reaches Neon only through Hyperdrive, as stockroom_connector: a
 // role that can read and write business rows but can't change the schema
@@ -15,19 +17,54 @@ import { Client } from "pg";
 
 /** How long to wait for a connection. A sleeping Neon branch needs a moment to wake. */
 const CONNECT_TIMEOUT_MS = 5_000;
+/** How long one query may run before Postgres stops it. */
+const QUERY_TIMEOUT_MS = 5_000;
 
 /**
- * Opens one connection to the business database, runs `fn`, and always closes
- * the connection, even when `fn` throws.
+ * The only way tools reach the business database. Runs `fn` in one transaction
+ * for the signed-in user's company, and saves everything it wrote or nothing.
  *
- * Callers pass the company from requireIdentity() into their queries as a
- * parameter ($1), never from tool input, so a query only sees its own company.
+ * The company comes from the verified token and is set for this transaction
+ * only (the `true` below). Hyperdrive lends the same connection to many
+ * requests, so a setting that outlived its transaction could give the next
+ * request the wrong company (book lesson 19.9).
+ *
+ * Row-level security (db/migrations/0008) then hides every other company's
+ * rows. Queries still filter on `orgId` themselves: two guards, so one mistake
+ * in either place doesn't show a company somebody else's rows.
+ *
+ * Transactions are read-only unless a tool says `{ write: true }`.
  */
-export async function withClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
-  return withConnection(env.HYPERDRIVE.connectionString, fn);
+export async function forTenant<T>(
+  ctx: ServerContext,
+  fn: (client: Client, orgId: string) => Promise<T>,
+  { write = false }: { write?: boolean } = {},
+): Promise<T> {
+  const { orgId } = requireIdentity(ctx);
+  return withConnection(env.HYPERDRIVE.connectionString, async (client) => {
+    await client.query(write ? "BEGIN" : "BEGIN READ ONLY");
+    try {
+      await client.query("SELECT set_config('app.tenant_id', $1, true), set_config('statement_timeout', $2, true)", [
+        orgId,
+        String(QUERY_TIMEOUT_MS),
+      ]);
+      const result = await fn(client, orgId);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      // If the connection itself broke, ROLLBACK fails too, but Postgres then
+      // rolls back by itself. Keep the first error: it says what went wrong.
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    }
+  });
 }
 
-/** withClient for a given connection string. Tools use withClient; tests also connect as the owner. */
+/**
+ * Opens one connection, runs `fn`, and always closes the connection, even when
+ * `fn` throws. Not for tools: it sets no company, so row-level security shows
+ * them nothing. It is exported for the tests, which also connect as the owner.
+ */
 export async function withConnection<T>(connectionString: string, fn: (client: Client) => Promise<T>): Promise<T> {
   const client = new Client({ connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
   // Without a listener, a connection that drops mid-request (an idle timeout,
@@ -37,7 +74,7 @@ export async function withConnection<T>(connectionString: string, fn: (client: C
   // has been closed"; that is expected, so only errors before then are logged.
   let closing = false;
   client.on("error", (error) => {
-    if (!closing) console.error("postgres client error", error);
+    if (!closing) console.error("postgres connection failed", errorCode(error));
   });
   try {
     // Inside try, so a connection that fails halfway (a timeout) is closed too.
@@ -49,17 +86,12 @@ export async function withConnection<T>(connectionString: string, fn: (client: C
   }
 }
 
-/** Runs `fn` in one transaction: everything it writes is saved, or nothing is. */
-export async function inTransaction<T>(client: Client, fn: () => Promise<T>): Promise<T> {
-  await client.query("BEGIN");
-  try {
-    const result = await fn();
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    // If the connection itself broke, ROLLBACK fails too, but Postgres then
-    // rolls back by itself. Keep the first error: it says what went wrong.
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  }
+/**
+ * What we may log about a database error: Postgres's five-character code (such
+ * as 23505, a duplicate key) or the error's type. Never the message or detail,
+ * which can quote a row, the SQL or the host.
+ */
+export function errorCode(error: unknown): string {
+  if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") return error.code;
+  return error instanceof Error ? error.name : "unknown";
 }

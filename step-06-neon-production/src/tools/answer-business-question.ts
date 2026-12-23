@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { requireIdentity } from "../auth/identity";
-import { withClient } from "../db/client";
+import { forTenant } from "../db/client";
 import { QUESTION_NAMES, QUESTIONS } from "../sales/questions";
 import { databaseError, toolError } from "./errors";
 import { cellSchema, markdownTable, type Row } from "./format";
@@ -44,18 +43,15 @@ export function registerAnswerBusinessQuestion(server: McpServer): void {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ question, from, to, limit }, ctx) => {
-      // The company comes from the verified token, never from the arguments.
-      const { orgId } = requireIdentity(ctx);
       const problem = dateRangeProblem(from, to);
       if (problem) return toolError(problem);
 
       const q = QUESTIONS[question];
-      const params: unknown[] = [orgId, from ?? null, to ?? null];
-      if (q.limited) params.push(limit);
-
       let rows: Row[];
       try {
-        ({ rows } = await withClient((c) => c.query<Row>(q.sql, params)));
+        ({ rows } = await forTenant(ctx, (c, orgId) =>
+          c.query<Row>(q.sql, [orgId, from ?? null, to ?? null, ...(q.limited ? [limit] : [])]),
+        ));
       } catch (error) {
         return databaseError("answer_business_question", error, "Try again in a moment.");
       }

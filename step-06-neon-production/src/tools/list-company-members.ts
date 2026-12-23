@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { requireIdentity } from "../auth/identity";
+import { errorCode } from "../db/client";
 import { toolError } from "./errors";
 
 const inputSchema = z.object({
@@ -68,7 +69,7 @@ export function registerListCompanyMembers(server: McpServer): void {
           .bind(me.orgId, limit + 1, offset)
           .all<z.infer<typeof memberSchema>>());
       } catch (error) {
-        console.error("list_company_members: D1 query failed", error);
+        console.error("list_company_members: D1 query failed", errorCode(error));
         return toolError("The member list couldn't be read. Try again in a moment.");
       }
 

@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { requireIdentity } from "../auth/identity";
-import { inTransaction, withClient } from "../db/client";
+import { forTenant } from "../db/client";
 import { createOrder, type CreateOrderResult } from "../sales/create-order";
 import { databaseError, toolError } from "./errors";
 import { markdownTable } from "./format";
@@ -63,13 +62,11 @@ export function registerCreateOrder(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async ({ customer, items, orderDate }, ctx) => {
-      // The company comes from the verified token, never from the arguments.
-      const { orgId } = requireIdentity(ctx);
       const order = { customer, items, orderDate: orderDate ?? new Date().toISOString().slice(0, 10) };
 
       let result: CreateOrderResult;
       try {
-        result = await withClient((c) => inTransaction(c, () => createOrder(c, orgId, order)));
+        result = await forTenant(ctx, (c, orgId) => createOrder(c, orgId, order), { write: true });
       } catch (error) {
         return databaseError(
           "create_order",
