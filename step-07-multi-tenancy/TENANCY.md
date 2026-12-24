@@ -59,7 +59,7 @@ Rules for the router:
 
 ## 4. Every place that touches company data
 
-**Now** is the code after instruction 5 (settings and members). **Plan** is what the next instructions will add. Every tool refuses an input it doesn't know, such as `org_id`.
+**Now** is the code after instruction 7 (the cross-tenant tests). **Plan** is what the next instructions will add. Every tool refuses an input it doesn't know, such as `org_id`.
 
 ### Tools
 
@@ -74,7 +74,7 @@ Rules for the router:
 
 ### Resources and prompts
 
-The server has **none** today. Any added later gets the same tenant context with `requireTenant(ctx)` (a test proves it), and may not take a company from its URI or arguments. An answer that depends on the caller is marked `cacheScope: "private"`.
+The server has **none** today, and the cross-tenant tests fail when one is added without attacks on it. Any added later gets the same tenant context with `requireTenant(ctx)` (a test proves it), and may not take a company from its URI or arguments. An answer that depends on the caller is marked `cacheScope: "private"`.
 
 ### Storage and caches
 
@@ -102,8 +102,8 @@ Never logged: rows, SQL, tokens, emails or connection strings.
 | --- | --- | --- |
 | Token check (`src/index.ts`, `src/tenant/context.ts`) | Reads membership, role and tier in D1 on every request | No change |
 | Sign-in pages and `/api/auth/*` | Better Auth checks the browser session. A new token is only made for a company the user is in right now. `/accept-invitation` lets a person join (section 5). Deleting a company from a browser is turned off, because its rows in Neon would stay behind | No change |
-| Page cursor of `list_orders` | Holds a date, an order number and a filter check, but no company | No change needed: used by another company, it only marks a place in that company's own list. A test will prove it |
-| Error messages | The same "not found" for missing and for another company's data | Keep. Test it on both tiers |
+| Page cursor of `list_orders` | Holds a date, an order number and a filter check, but no company | No change needed: used by another company, it only marks a place in that company's own list. Tests prove it on both tiers |
+| Error messages | The same "not found" for missing and for another company's data | Keep. Tested on both tiers |
 | Scripts (migrate, seed) | Run by hand as the owner. `npm run db:migrate:all` migrates every tenant database; seeding is one database at a time | No change |
 | Queues, Workflows, tasks, events | Not used yet. The type is ready (`src/tenant/envelope.ts`) | Later steps carry a `TenantEnvelope` and check membership again before each action |
 
@@ -139,7 +139,47 @@ KV can keep an old value in another region for a short time after a change. Neon
 
 ## 7. Test results
 
-To be filled in at instruction 7, for one shared company and one enterprise company.
+**Result on 2026-12-24: every attempt to reach another company failed.** The full suite passes: 339 tests, 60 of them in `test/tenancy/`.
+
+**How it was tested.** Company A acts as the attacker and tries to reach company B. The same 30 tests run twice: a shared company attacks the one with its own database, and then the other way round. They ran on throwaway databases on the `step-07-test` branch, not on the live server.
+
+B's rows were also put in A's own database, marked `LEAK`. Without that, many attacks would fail only because the data is somewhere else, and the test would prove nothing.
+
+| What company A tried | What happened | Shared attacks dedicated | Dedicated attacks shared |
+| --- | --- | --- | --- |
+| Name B's company in every tool, with five different input names | Refused: no tool has such an input | Pass | Pass |
+| B's order IDs, as a name, as an input and inside a forged page cursor | Refused, or only A's own orders | Pass | Pass |
+| B's customers, products and members by name or email | The same answer as for a made-up name | Pass | Pass |
+| Note and resource URIs, and prompt names | Refused: the server has no resources or prompts | Pass | Pass |
+| B's settings in Workers KV | A sees only its own, and can't clear B's | Pass | Pass |
+| Every tool that reads Neon, and `create_order`, with the company filter removed from its SQL | RLS still blocks B's rows: same answers as before | Pass | Pass |
+| Read, change or delete whole tables with no `WHERE` | Only A's rows are touched | Pass | Pass |
+| Switch to B with a token that names B | 403 for every tool, resource and prompt | Pass | Pass |
+| Edit A's token to say B | 401: the signature is wrong | Pass | Pass |
+| Choose, read, change, join or leave B from a browser | Refused | Pass | Pass |
+| Use B after being removed from it | 403 on the next call | Pass | Pass |
+| After all of this: B's rows, members and invitations | Nothing changed | Pass | Pass |
+
+**Do the tests really catch leaks?** Six bugs were planted and then removed. Each one made the suite fail:
+
+| Planted bug | Caught by |
+| --- | --- |
+| RLS turned off on the orders table | The tests with no `WHERE` |
+| KV key without the company | The KV tests |
+| Membership check too loose | The switching and removal tests |
+| `list_company_members` without its company filter | That tool's test |
+| `remove_member` looks in every company | That tool's test |
+| Router always uses the shared database | The dedicated company's tests |
+
+**What this doesn't prove**
+
+- D1 has no RLS, so the member tools have one guard, not two: the company filter in their own query.
+- The tests run on this computer, without the real Hyperdrive and KV network. The deployed server gets its own check in instruction 8.
+- They cover the attacks we thought of. A new tool must get its own attacks, and a test fails until it does.
+
+### Not built: single sign-on (SSO)
+
+Instruction 6 is optional and was **skipped**. Everybody signs in with an email and password, enterprise companies too. If SSO is added later, each provider must be linked to one company, and it needs its own tests here.
 
 ## Sources
 

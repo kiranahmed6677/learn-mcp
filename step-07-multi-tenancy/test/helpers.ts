@@ -57,8 +57,16 @@ export async function createTestUser(role: string = "admin", orgId: string = cry
   return { userId, orgId, token: await mintToken({ sub: userId, org_id: orgId }) };
 }
 
-/** Sends one MCP request as a signed-in user and returns the JSON-RPC result. */
-async function request<T>(token: string, method: string, params: Record<string, unknown>): Promise<T> {
+export interface RpcReply {
+  status: number;
+  text: string;
+  /** The JSON-RPC message, when the status is 200. */
+  message: { result?: unknown; error?: { code: number; message: string } };
+}
+
+/** Sends one MCP request as a signed-in user and returns the whole reply, error or not. */
+export async function rpc(token: string, method: string, params: Record<string, unknown> = {}): Promise<RpcReply> {
+  const name = params.name ?? params.uri; // the spec's mcp-name header: a tool's or prompt's name, or a resource's URI
   const response = await exports.default.fetch(MCP_URL, {
     method: "POST",
     headers: {
@@ -69,7 +77,7 @@ async function request<T>(token: string, method: string, params: Record<string, 
       accept: "application/json, text/event-stream",
       "mcp-protocol-version": "2026-07-28",
       "mcp-method": method,
-      ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
+      ...(typeof name === "string" ? { "mcp-name": name } : {}),
     },
     body: JSON.stringify({
       jsonrpc: "2.0",
@@ -86,10 +94,17 @@ async function request<T>(token: string, method: string, params: Record<string, 
     }),
   });
   const text = await response.text();
-  if (response.status !== 200) throw new Error(`${method}: HTTP ${response.status} ${text}`);
+  if (response.status !== 200) return { status: response.status, text, message: {} };
   // A reply is either plain JSON or a one-message SSE stream ("data: {...}").
   const dataLine = text.split("\n").find((line) => line.startsWith("data: "));
-  return (JSON.parse(dataLine ? dataLine.slice("data: ".length) : text) as { result: T }).result;
+  return { status: 200, text, message: JSON.parse(dataLine ? dataLine.slice("data: ".length) : text) as RpcReply["message"] };
+}
+
+/** The same, for a request that should work: returns only the result. */
+async function request<T>(token: string, method: string, params: Record<string, unknown>): Promise<T> {
+  const { status, text, message } = await rpc(token, method, params);
+  if (status !== 200) throw new Error(`${method}: HTTP ${status} ${text}`);
+  return message.result as T;
 }
 
 export interface ToolResult {
