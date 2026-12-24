@@ -41,38 +41,39 @@ A **tenant** is one customer company. This server is one deployment that serves 
 
 1. The user picks a company when they connect. The company is sealed in the token as `org_id`.
 2. On every `/mcp` request the server checks the token. Then it reads the user's **current** membership and role from D1, and the company's tier.
-3. This makes one **tenant context**: `{ orgId, userId, role, tier }`.
+3. This makes one **tenant context**: `{ orgId, userId, role, tier }`, plus a `requestId` the server makes for the logs (`src/tenant/context.ts`).
 4. The **tenant router** picks the database from the context.
 5. It opens one transaction and sets the company for that transaction only.
 6. The tool runs its query. It doesn't know which tier it is on.
 
-**The `tenants` table** (`org_id`, `tier`, `binding`) will live in D1, beside the companies and members. The server already reads D1 on every request, and it must know the tier before it can choose a Neon database.
+**The `tenants` table** (`org_id`, `tier`, `binding`) is in D1, beside the companies and members. The server already reads D1 on every request, and it must know the tier before it can choose a Neon database.
 
 Rules for the router:
 
 - No row in `tenants` means shared tier, so a new sign-up works at once.
+- Until the router is built (instruction 4), an enterprise company's sales calls are refused.
 - If an enterprise company's binding is missing or wrong, the call **fails**. It never falls back to the shared database.
 - `binding` holds only a name, such as `HYPERDRIVE_ENTERPRISE`. Never a connection string.
 - The enterprise database gets the same migrations, the same RLS and the same weak role. The company is set there too.
 
 ## 4. Every place that touches company data
 
-**Now** is the step 06 code. **Plan** is what the next instructions will add.
+**Now** is the code after instruction 3 (the tenant context). **Plan** is what the next instructions will add. Every tool refuses an input it doesn't know, such as `org_id`.
 
 ### Tools
 
 | Tool | Data | Now | Plan |
 | --- | --- | --- | --- |
-| `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` sets the company from the token | `forTenant` uses the tenant context and the router. Their queries stay the same |
+| `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` sets the company from the tenant context | `forTenant` uses the router. Their queries stay the same |
 | `create_order` | Sales rows in Neon, writes | `forTenant` with `write: true` | The same change. Members may still create orders |
-| `list_company_members` | Names and emails in D1 | Company and role from the identity, admin only | Uses the tenant context. D1 has no RLS, so the `WHERE` is the only guard and needs its own test |
+| `list_company_members` | Names and emails in D1 | Company and role from the tenant context, admin only. D1 has no RLS, so the `WHERE` is the only guard, and it has its own test | No change |
 | `list_my_companies` (new) | Companies in D1 | Does not exist | Filters on the user, not the company. Says to reconnect to switch |
 | `get_company_settings`, `update_company_settings` (new) | Settings in Neon, cached in KV | Do not exist | Router and `tenantKey`. Update is admin only and clears the cache |
 | `invite_member`, `remove_member` (new) | Members and invitations in D1 | Do not exist | Admin only. The company comes from the context. For `remove_member`, name the person by email, because no tool may take a user ID |
 
 ### Resources and prompts
 
-The server has **none** today. Any added later gets the same tenant context, and may not take a company from its URI or arguments. An answer that depends on the caller is marked `cacheScope: "private"`.
+The server has **none** today. Any added later gets the same tenant context with `requireTenant(ctx)` (a test proves it), and may not take a company from its URI or arguments. An answer that depends on the caller is marked `cacheScope: "private"`.
 
 ### Storage and caches
 
@@ -81,15 +82,15 @@ The server has **none** today. Any added later gets the same tenant context, and
 | Neon, shared | 9 tables with forced RLS, reached through one Hyperdrive config | Reached only through the router |
 | Neon, enterprise | Does not exist | Its own project and Hyperdrive config |
 | Hyperdrive cache | Off | Off for every config |
-| Workers KV | Not used | Every key from `tenantKey(ctx, ...)`, such as `org:<orgId>:settings` |
-| D1 sign-in data | Every query filters on the user or the company | The same, plus the `tenants` table |
+| Workers KV | Not used. The helper is ready (`src/tenant/names.ts`) | Every key from `tenantKey(ctx, ...)`, such as `org:<orgId>:settings` |
+| D1 sign-in data | Every query filters on the user or the company. Includes the `tenants` table | The same |
 | Worker memory | Holds no company data | Must stay so |
 
 ### Logs
 
 | Place | Now | Plan |
 | --- | --- | --- |
-| Tool errors (`src/tools/errors.ts`, `list-company-members.ts`) | Tool name and error code only | Add `orgId` and `requestId`, so a problem can be traced to a company |
+| Tool errors (`src/tools/errors.ts`, `list-company-members.ts`) | `orgId`, `requestId`, tool name and error code, so a problem can be traced to a company | No change |
 | Connection errors (`src/db/client.ts`) | Error code only | The same, plus which binding was used |
 
 Never logged: rows, SQL, tokens, emails or connection strings.
@@ -98,12 +99,12 @@ Never logged: rows, SQL, tokens, emails or connection strings.
 
 | Place | Now | Plan |
 | --- | --- | --- |
-| Token check (`src/index.ts`, `src/auth/identity.ts`) | Checks membership and role in D1 on every request | Becomes the tenant module, and adds the tier |
+| Token check (`src/index.ts`, `src/tenant/context.ts`) | Reads membership, role and tier in D1 on every request | No change |
 | Sign-in pages and `/api/auth/*` | Better Auth checks the browser session | Add a page to accept an invitation, only for the matching verified email |
 | Page cursor of `list_orders` | Holds a date, an order number and a filter check, but no company | No change needed: used by another company, it only marks a place in that company's own list. A test will prove it |
 | Error messages | The same "not found" for missing and for another company's data | Keep. Test it on both tiers |
 | Scripts (migrate, seed) | Run by hand as the owner, on one database at a time | One command migrates every tenant database |
-| Queues, Workflows, tasks, events | Not used yet | Later steps carry a `TenantEnvelope` and check membership again before each action |
+| Queues, Workflows, tasks, events | Not used yet. The type is ready (`src/tenant/envelope.ts`) | Later steps carry a `TenantEnvelope` and check membership again before each action |
 
 ## 5. Rules for all new code
 

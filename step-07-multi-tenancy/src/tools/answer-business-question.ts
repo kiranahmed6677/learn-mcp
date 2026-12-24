@@ -1,12 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { forTenant } from "../db/client";
+import { requireTenant } from "../tenant/context";
 import { QUESTION_NAMES, QUESTIONS } from "../sales/questions";
 import { databaseError, toolError } from "./errors";
 import { cellSchema, markdownTable, type Row } from "./format";
 import { dateRangeLabel, dateRangeProblem, fromDate, toDate } from "./inputs";
 
-const inputSchema = z.object({
+const inputSchema = z.strictObject({
   question: z
     .enum(QUESTION_NAMES)
     .describe(
@@ -53,7 +54,7 @@ export function registerAnswerBusinessQuestion(server: McpServer): void {
           c.query<Row>(q.sql, [orgId, from ?? null, to ?? null, ...(q.limited ? [limit] : [])]),
         ));
       } catch (error) {
-        return databaseError("answer_business_question", error, "Try again in a moment.");
+        return databaseError(requireTenant(ctx), "answer_business_question", error, "Try again in a moment.");
       }
 
       const period = { from: from ?? null, to: to ?? null };

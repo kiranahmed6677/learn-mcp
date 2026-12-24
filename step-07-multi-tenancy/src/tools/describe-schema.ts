@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { forTenant } from "../db/client";
+import { requireTenant } from "../tenant/context";
 import { databaseError } from "./errors";
 
 // The tables this tool may describe, with what each one is for. The structure
@@ -26,7 +27,7 @@ const TABLES = {
 
 type TableName = keyof (typeof TABLES)["normalized"] | keyof (typeof TABLES)["flat"];
 
-const inputSchema = z.object({
+const inputSchema = z.strictObject({
   design: z
     .enum(["normalized", "flat", "all"])
     .default("normalized")
@@ -104,7 +105,7 @@ export function registerDescribeSchema(server: McpServer): void {
           counts: (await c.query<{ table: string; n: number }>(countSql(names), [orgId])).rows,
         })));
       } catch (error) {
-        return databaseError("describe_schema", error, "Try again in a moment.");
+        return databaseError(requireTenant(ctx), "describe_schema", error, "Try again in a moment.");
       }
 
       const tables = names.map((table) => ({

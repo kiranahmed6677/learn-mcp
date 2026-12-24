@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { forTenant } from "../db/client";
+import { requireTenant } from "../tenant/context";
 import { createOrder, type CreateOrderResult } from "../sales/create-order";
 import { databaseError, toolError } from "./errors";
 import { markdownTable } from "./format";
@@ -13,13 +14,13 @@ const name = (what: string) =>
 // ahead of UTC, so a date is only in the future if it is in the future there too.
 const latestToday = () => new Date(Date.now() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-const inputSchema = z.object({
+const inputSchema = z.strictObject({
   customer: name("customer's email or full name").describe(
     "The customer's email (best, because it is unique) or full name, as it is in the database. The customer must already exist.",
   ),
   items: z
     .array(
-      z.object({
+      z.strictObject({
         product: name("product's full name").describe("The product's full name, as it is in the catalog."),
         quantity: z
           .number()
@@ -69,6 +70,7 @@ export function registerCreateOrder(server: McpServer): void {
         result = await forTenant(ctx, (c, orgId) => createOrder(c, orgId, order), { write: true });
       } catch (error) {
         return databaseError(
+          requireTenant(ctx),
           "create_order",
           error,
           "The order was most likely not saved. Look for it with list_orders before trying again, so it isn't recorded twice.",

@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { loadIdentity } from "../src/auth/identity";
+import { loadTenant } from "../src/tenant/context";
 import { createTestUser, MCP_URL, mintToken } from "./helpers";
 
 function listTools(token?: string): Promise<Response> {
@@ -58,7 +58,7 @@ describe("/mcp requires a valid token", () => {
   it("serves a signed-in member", async () => {
     const { token } = await createTestUser("member");
     const response = await listTools(token);
-    // On failure, show the server's own reason (the 403 message from loadIdentity).
+    // On failure, show the server's own reason (the 403 message from loadTenant).
     expect(response.status, await response.clone().text()).toBe(200);
   });
 
@@ -67,29 +67,29 @@ describe("/mcp requires a valid token", () => {
     await env.AUTH_DB.prepare(`DELETE FROM "member" WHERE "userId" = ?`).bind(userId).run();
     const response = await listTools(token);
     expect(response.status).toBe(403);
-    // Our own refusal from loadIdentity, not some other 403 (such as the Host check).
+    // Our own refusal from loadTenant, not some other 403 (such as the Host check).
     expect(await response.text()).toContain("no longer a member");
   });
 });
 
-describe("loadIdentity", () => {
+describe("loadTenant", () => {
   it("reads the role from the database on every request", async () => {
     const { userId, orgId } = await createTestUser("admin");
     const claims = { sub: userId, org_id: orgId, azp: "test-client" };
-    expect(await loadIdentity(claims, env.AUTH_DB)).toMatchObject({ ok: true, identity: { role: "admin", orgId } });
+    expect(await loadTenant(claims, env.AUTH_DB)).toMatchObject({ ok: true, tenant: { role: "admin", orgId, userId, tier: "shared" } });
 
     // Demoted between two requests: the very next one sees it.
     await env.AUTH_DB.prepare(`UPDATE "member" SET "role" = 'member' WHERE "userId" = ?`).bind(userId).run();
-    expect(await loadIdentity(claims, env.AUTH_DB)).toMatchObject({ ok: true, identity: { role: "member" } });
+    expect(await loadTenant(claims, env.AUTH_DB)).toMatchObject({ ok: true, tenant: { role: "member" } });
   });
 
   it("refuses a token with no company", async () => {
     const { userId } = await createTestUser();
-    expect(await loadIdentity({ sub: userId, azp: "test-client" }, env.AUTH_DB)).toMatchObject({ ok: false });
+    expect(await loadTenant({ sub: userId, azp: "test-client" }, env.AUTH_DB)).toMatchObject({ ok: false });
   });
 
   it("refuses a role this server doesn't know", async () => {
     const { userId, orgId } = await createTestUser("guest");
-    expect(await loadIdentity({ sub: userId, org_id: orgId, azp: "test-client" }, env.AUTH_DB)).toMatchObject({ ok: false });
+    expect(await loadTenant({ sub: userId, org_id: orgId, azp: "test-client" }, env.AUTH_DB)).toMatchObject({ ok: false });
   });
 });

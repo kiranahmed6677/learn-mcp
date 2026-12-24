@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { forTenant } from "../db/client";
+import { requireTenant } from "../tenant/context";
 import { COUNT_ORDERS_SQL, decodeCursor, encodeCursor, filterParams, LIST_ORDERS_SQL } from "../sales/orders";
 import { databaseError, toolError } from "./errors";
 import { markdownTable } from "./format";
@@ -12,7 +13,7 @@ const namePart = z
   .min(1, { error: "give at least one letter, or leave this filter out" })
   .max(100, { error: "use 100 characters or fewer" });
 
-const inputSchema = z.object({
+const inputSchema = z.strictObject({
   from: fromDate,
   to: toDate,
   customer: namePart.optional().describe('Only orders from customers whose name contains this, such as "bilal". Upper or lower case doesn\'t matter.'),
@@ -83,7 +84,7 @@ export function registerListOrders(server: McpServer): void {
           return { rows: page.rows, matchingOrders: count.rows[0]!.n };
         }));
       } catch (error) {
-        return databaseError("list_orders", error, "Try again in a moment.");
+        return databaseError(requireTenant(ctx), "list_orders", error, "Try again in a moment.");
       }
 
       const orders = rows.slice(0, limit);

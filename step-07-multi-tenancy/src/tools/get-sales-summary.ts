@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { forTenant } from "../db/client";
+import { requireTenant } from "../tenant/context";
 import { QUESTIONS } from "../sales/questions";
 import { databaseError, toolError } from "./errors";
 import { cellSchema, markdownTable, type Row } from "./format";
@@ -16,7 +17,7 @@ const BREAKDOWNS = {
   customer: { question: QUESTIONS.top_customers, order: "highest revenue first" },
 } as const;
 
-const inputSchema = z.object({
+const inputSchema = z.strictObject({
   groupBy: z.enum(["month", "product", "customer"]).describe("How to break the totals down."),
   from: fromDate,
   to: toDate,
@@ -68,7 +69,7 @@ export function registerGetSalesSummary(server: McpServer): void {
           return { totals: { orders, revenue, averageOrderValue: average_order_value }, all: breakdown.rows };
         }));
       } catch (error) {
-        return databaseError("get_sales_summary", error, "Try again in a moment.");
+        return databaseError(requireTenant(ctx), "get_sales_summary", error, "Try again in a moment.");
       }
 
       const moreRows = all.length > limit;

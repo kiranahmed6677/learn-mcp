@@ -1,11 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { requireIdentity } from "../auth/identity";
-import { errorCode } from "../db/client";
-import { toolError } from "./errors";
+import { requireTenant } from "../tenant/context";
+import { logToolError, toolError } from "./errors";
 
-const inputSchema = z.object({
+const inputSchema = z.strictObject({
   limit: z
     .number()
     .int({ error: "use a whole number from 1 to 100" })
@@ -46,7 +45,7 @@ export function registerListCompanyMembers(server: McpServer): void {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ limit, offset }, ctx) => {
-      const me = requireIdentity(ctx);
+      const me = requireTenant(ctx);
       // The role was read from the member table on this very request, so a
       // demotion takes effect at once.
       if (me.role !== "admin") {
@@ -69,7 +68,7 @@ export function registerListCompanyMembers(server: McpServer): void {
           .bind(me.orgId, limit + 1, offset)
           .all<z.infer<typeof memberSchema>>());
       } catch (error) {
-        console.error("list_company_members: D1 query failed", errorCode(error));
+        logToolError(me, "list_company_members", error);
         return toolError("The member list couldn't be read. Try again in a moment.");
       }
 

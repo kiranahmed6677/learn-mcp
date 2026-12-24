@@ -1,13 +1,15 @@
 import type { ServerContext } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { forTenant } from "../src/db/client";
+import type { TenantContext } from "../src/tenant/context";
 import { databaseError } from "../src/tools/errors";
 import { asOwner } from "./helpers";
 
 const orgId = `org_for_tenant_${crypto.randomUUID().slice(0, 8)}`;
+const tenant: TenantContext = { orgId, userId: "u1", role: "member", tier: "shared", requestId: "r1" };
 /** What a tool gets for a signed-in user: only the part forTenant reads. */
 const ctx = {
-  http: { authInfo: { extra: { identity: { userId: "u1", orgId, role: "member", clientId: "test" } } } },
+  http: { authInfo: { extra: { tenant } } },
 } as unknown as ServerContext;
 
 const addCustomer = (name: string) =>
@@ -59,14 +61,14 @@ describe("database errors", () => {
     expect((error as { detail?: string }).detail).toBeUndefined();
   });
 
-  it("put only the tool's name and the error code in the log, and neither data nor SQL in the answer", async () => {
+  it("put only the company, request, tool and error code in the log, and neither data nor SQL in the answer", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     // Other errors do quote what was sent, such as this value that isn't a number.
     const error = await forTenant(ctx, (c) => c.query("SELECT $1::int", ["private@mart.example"])).catch((e: unknown) => e);
     expect((error as Error).message).toContain("private@mart.example");
 
-    const result = databaseError("some_tool", error, "Try again.");
-    expect(log.mock.calls).toEqual([["some_tool: database call failed", "22P02"]]);
+    const result = databaseError(tenant, "some_tool", error, "Try again.");
+    expect(log.mock.calls).toEqual([[{ orgId, requestId: "r1", tool: "some_tool", error: "22P02" }]]);
     expect(JSON.stringify(result)).not.toContain("private@mart.example");
   });
 });

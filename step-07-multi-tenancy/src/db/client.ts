@@ -1,7 +1,7 @@
 import type { ServerContext } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { Client } from "pg";
-import { requireIdentity } from "../auth/identity";
+import { requireTenant } from "../tenant/context";
 
 // The Worker reaches Neon only through Hyperdrive, as stockroom_connector: a
 // role that can read and write business rows but can't change the schema
@@ -40,7 +40,10 @@ export async function forTenant<T>(
   fn: (client: Client, orgId: string) => Promise<T>,
   { write = false }: { write?: boolean } = {},
 ): Promise<T> {
-  const { orgId } = requireIdentity(ctx);
+  const { orgId, tier } = requireTenant(ctx);
+  // Until the tenant router exists (instruction 4), only the shared database can
+  // be reached. An enterprise company's rows must never land in it, so refuse.
+  if (tier !== "shared") throw new Error("This company's dedicated database isn't connected yet.");
   return withConnection(env.HYPERDRIVE.connectionString, async (client) => {
     await client.query(write ? "BEGIN" : "BEGIN READ ONLY");
     try {

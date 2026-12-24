@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { forTenant } from "../db/client";
+import { requireTenant } from "../tenant/context";
 import { databaseError } from "./errors";
 import { markdownTable } from "./format";
 
@@ -74,7 +75,7 @@ const STATS_SQL = `
   FROM staging.flat_sales WHERE org_id = $1`;
 
 const valueSchema = z.union([z.number(), z.string(), z.null()]);
-const inputSchema = z.object({
+const inputSchema = z.strictObject({
   question: z
     .enum(COMPARISON_NAMES)
     .describe(
@@ -115,7 +116,7 @@ export function registerCompareDesigns(server: McpServer): void {
           stats: (await c.query<typeof stats>(STATS_SQL, [orgId])).rows[0]!,
         })));
       } catch (error) {
-        return databaseError("compare_designs", error, "Try again in a moment.");
+        return databaseError(requireTenant(ctx), "compare_designs", error, "Try again in a moment.");
       }
 
       // Line the two answers up by key; a key only one design knows gets null on the other side.

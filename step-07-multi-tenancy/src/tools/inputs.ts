@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 // Inputs several tools share, so every tool checks them the same way.
+//
+// Every tool's inputSchema is a z.strictObject: an input it doesn't know, such as
+// an org_id, is refused instead of silently ignored. The company comes only from
+// the verified token.
 
 /** A real calendar date as YYYY-MM-DD. */
 export const isoDate = z

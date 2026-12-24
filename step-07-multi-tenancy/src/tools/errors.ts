@@ -1,5 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { errorCode } from "../db/client";
+import type { TenantContext } from "../tenant/context";
 
 /**
  * A tool error the model can read and act on. Returning isError: true (instead
@@ -15,11 +16,16 @@ export function toolError(text: string): CallToolResult {
 }
 
 /**
- * Logs which tool failed and the error's code, and gives the model a safe,
- * actionable message. The full error can quote a customer's row or the SQL, so
+ * Logs the company, the request, the tool and the error's code, and gives the
+ * model a safe, actionable message. The full error can quote a customer's row or the SQL, so
  * it goes neither to the model nor to our logs (book lesson 19.10).
  */
-export function databaseError(tool: string, error: unknown, advice: string): CallToolResult {
-  console.error(`${tool}: database call failed`, errorCode(error));
+export function databaseError(tenant: TenantContext, tool: string, error: unknown, advice: string): CallToolResult {
+  logToolError(tenant, tool, error);
   return toolError(`The sales database didn't complete the request. It may be waking up after a quiet time. ${advice}`);
+}
+
+/** One log line per failed call. The company comes first, so its lines are easy to find. */
+export function logToolError({ orgId, requestId }: TenantContext, tool: string, error: unknown): void {
+  console.error({ orgId, requestId, tool, error: errorCode(error) });
 }
