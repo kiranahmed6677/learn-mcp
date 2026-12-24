@@ -1,0 +1,11 @@
+# For `npm test`. Copy this file to .dev.vars.test (git-ignored) and fill it in.
+# Never commit .dev.vars.test.
+
+# Your Neon "step-07-test" branch (made once from step-07). Each test run creates its
+# own throwaway database on this branch, migrates it, and drops it at the end,
+# so the role in this string needs permission to create databases (Neon's
+# default owner role has it).
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=verify-full
+
+# `npm run db:connector-password -- .dev.vars.test` adds CONNECTOR_DATABASE_URL
+# below: the stockroom_connector role, which the Worker under test connects as.

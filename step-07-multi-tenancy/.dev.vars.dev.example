@@ -1,0 +1,10 @@
+# Your Neon "step-07-dev" branch. Copy this file to .dev.vars.dev (git-ignored).
+# Make .dev.vars.step07 the same way, for the "step-07" (production) branch.
+# Never commit either one.
+
+# The owner role's direct connection string (Neon console: Connect, pick the
+# branch, connection pooling off). Only the migration and seed scripts use it.
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=verify-full
+
+# `npm run db:connector-password -- .dev.vars.dev` adds CONNECTOR_DATABASE_URL
+# below: the stockroom_connector role, which `npm run dev` connects as.
