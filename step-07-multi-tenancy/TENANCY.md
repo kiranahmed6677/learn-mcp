@@ -42,7 +42,7 @@ A **tenant** is one customer company. This server is one deployment that serves 
 1. The user picks a company when they connect. The company is sealed in the token as `org_id`.
 2. On every `/mcp` request the server checks the token. Then it reads the user's **current** membership and role from D1, and the company's tier.
 3. This makes one **tenant context**: `{ orgId, userId, role, tier }`, plus a `requestId` the server makes for the logs (`src/tenant/context.ts`).
-4. The **tenant router** picks the database from the context.
+4. The **tenant router** (`src/tenant/router.ts`) picks the database from the tier and binding.
 5. It opens one transaction and sets the company for that transaction only.
 6. The tool runs its query. It doesn't know which tier it is on.
 
@@ -51,21 +51,22 @@ A **tenant** is one customer company. This server is one deployment that serves 
 Rules for the router:
 
 - No row in `tenants` means shared tier, so a new sign-up works at once.
-- Until the router is built (instruction 4), an enterprise company's sales calls are refused.
 - If an enterprise company's binding is missing or wrong, the call **fails**. It never falls back to the shared database.
 - `binding` holds only a name, such as `HYPERDRIVE_ENTERPRISE`. Never a connection string.
 - The enterprise database gets the same migrations, the same RLS and the same weak role. The company is set there too.
+- A dedicated database belongs to one company. D1 refuses a second company with the same binding.
+- Changing a company's tier does **not** move its data. Set the tier before the company has any orders.
 
 ## 4. Every place that touches company data
 
-**Now** is the code after instruction 3 (the tenant context). **Plan** is what the next instructions will add. Every tool refuses an input it doesn't know, such as `org_id`.
+**Now** is the code after instruction 4 (the tenant router). **Plan** is what the next instructions will add. Every tool refuses an input it doesn't know, such as `org_id`.
 
 ### Tools
 
 | Tool | Data | Now | Plan |
 | --- | --- | --- | --- |
-| `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` sets the company from the tenant context | `forTenant` uses the router. Their queries stay the same |
-| `create_order` | Sales rows in Neon, writes | `forTenant` with `write: true` | The same change. Members may still create orders |
+| `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` asks the router for the database, then sets the company for one transaction | No change |
+| `create_order` | Sales rows in Neon, writes | `forTenant` with `write: true`, through the router. Members may create orders | No change |
 | `list_company_members` | Names and emails in D1 | Company and role from the tenant context, admin only. D1 has no RLS, so the `WHERE` is the only guard, and it has its own test | No change |
 | `list_my_companies` (new) | Companies in D1 | Does not exist | Filters on the user, not the company. Says to reconnect to switch |
 | `get_company_settings`, `update_company_settings` (new) | Settings in Neon, cached in KV | Do not exist | Router and `tenantKey`. Update is admin only and clears the cache |
@@ -79,8 +80,8 @@ The server has **none** today. Any added later gets the same tenant context with
 
 | Place | Now | Plan |
 | --- | --- | --- |
-| Neon, shared | 9 tables with forced RLS, reached through one Hyperdrive config | Reached only through the router |
-| Neon, enterprise | Does not exist | Its own project and Hyperdrive config |
+| Neon, shared | 9 tables with forced RLS, reached only through the router and its Hyperdrive config | No change |
+| Neon, enterprise | Its own project and Hyperdrive binding, with the same 9 tables and RLS. Reached only through the router | No change |
 | Hyperdrive cache | Off | Off for every config |
 | Workers KV | Not used. The helper is ready (`src/tenant/names.ts`) | Every key from `tenantKey(ctx, ...)`, such as `org:<orgId>:settings` |
 | D1 sign-in data | Every query filters on the user or the company. Includes the `tenants` table | The same |
@@ -91,7 +92,7 @@ The server has **none** today. Any added later gets the same tenant context with
 | Place | Now | Plan |
 | --- | --- | --- |
 | Tool errors (`src/tools/errors.ts`, `list-company-members.ts`) | `orgId`, `requestId`, tool name and error code, so a problem can be traced to a company | No change |
-| Connection errors (`src/db/client.ts`) | Error code only | The same, plus which binding was used |
+| Connection errors (`src/db/client.ts`) | The binding's name and error code | No change |
 
 Never logged: rows, SQL, tokens, emails or connection strings.
 
@@ -103,13 +104,13 @@ Never logged: rows, SQL, tokens, emails or connection strings.
 | Sign-in pages and `/api/auth/*` | Better Auth checks the browser session | Add a page to accept an invitation, only for the matching verified email |
 | Page cursor of `list_orders` | Holds a date, an order number and a filter check, but no company | No change needed: used by another company, it only marks a place in that company's own list. A test will prove it |
 | Error messages | The same "not found" for missing and for another company's data | Keep. Test it on both tiers |
-| Scripts (migrate, seed) | Run by hand as the owner, on one database at a time | One command migrates every tenant database |
+| Scripts (migrate, seed) | Run by hand as the owner. `npm run db:migrate:all` migrates every tenant database; seeding is one database at a time | No change |
 | Queues, Workflows, tasks, events | Not used yet. The type is ready (`src/tenant/envelope.ts`) | Later steps carry a `TenantEnvelope` and check membership again before each action |
 
 ## 5. Rules for all new code
 
 1. The company comes only from the verified token. No tool takes a company ID or user ID as input.
-2. Only the tenant module builds the context, and only the router opens a business database.
+2. Only the tenant module builds the context, and only the router picks a business database. `scripts/boundaries.test.ts` fails if a tool mentions a tier or a binding.
 3. Every business table has `org_id` in its keys, and forced RLS.
 4. Every query also filters on `org_id`. Two guards are better than one.
 5. Every stored name starts with the company, through the helpers.

@@ -1,8 +1,8 @@
-// Gives every `npm test` run a real Postgres database of its own.
+// Gives every `npm test` run two real Postgres databases of its own.
 //
 // Your Neon "step-07-test" branch (TEST_DATABASE_URL in .dev.vars.test) is only the
-// place the databases live. Each run creates a new database there, applies the
-// migrations, points the Worker under test at it, and drops it at the end.
+// place the databases live. Each run creates new databases there, applies the
+// migrations, points the Worker under test at them, and drops them at the end.
 // The Worker connects as stockroom_connector, the same weak role as in production.
 // Tests hit real Postgres, not a mock, so a wrong SQL statement fails a test,
 // and two runs (yours and CI's) never share data.
@@ -10,7 +10,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import pg from "pg";
-import { migrate } from "./migrate.ts";
+import { migrateAll } from "./migrate-all.ts";
 
 const ENV_FILE = path.join(import.meta.dirname, "..", ".dev.vars.test");
 
@@ -70,16 +70,23 @@ export async function dropDatabase(serverUrl: string, name: string): Promise<voi
 export default async function setup(): Promise<() => Promise<void>> {
   const serverUrl = testServerUrl();
   const connectorUrl = connectorServerUrl();
+  // Two databases: the shared one, and one that plays the enterprise company's own.
   const db = await createDatabase(serverUrl, "step07_test");
+  const enterprise = await createDatabase(serverUrl, "step07_enterprise_test");
+  const dropBoth = async () => {
+    await Promise.all([dropDatabase(serverUrl, db.name), dropDatabase(serverUrl, enterprise.name)]);
+  };
   try {
-    await migrate(db.url, undefined, () => {});
+    await migrateAll([{ binding: "HYPERDRIVE", url: db.url }, { binding: "HYPERDRIVE_ENTERPRISE", url: enterprise.url }], undefined, () => {});
   } catch (error) {
-    await dropDatabase(serverUrl, db.name);
+    await dropBoth();
     throw error;
   }
-  // Wrangler reads this one and connects the Worker's HYPERDRIVE binding to it.
+  // Wrangler reads these and connects the Worker's Hyperdrive bindings to them.
   process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = urlForDatabase(connectorUrl, db.name);
-  // vitest.config.ts hands this one to the tests, to prepare and check data as the owner.
+  process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE = urlForDatabase(connectorUrl, enterprise.name);
+  // vitest.config.ts hands these to the tests, to prepare and check data as the owner.
   process.env.STEP07_TEST_OWNER_DATABASE_URL = db.url;
-  return () => dropDatabase(serverUrl, db.name);
+  process.env.STEP07_TEST_ENTERPRISE_OWNER_DATABASE_URL = enterprise.url;
+  return dropBoth;
 }

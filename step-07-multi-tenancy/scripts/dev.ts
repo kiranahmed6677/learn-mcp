@@ -1,28 +1,26 @@
-// `npm run dev`: starts `wrangler dev` with the HYPERDRIVE binding pointed at
-// your step-07-dev branch, as the connector role.
+// `npm run dev`: starts `wrangler dev` with each Hyperdrive binding pointed at
+// its dev branch, as the connector role.
 //
-// Locally there is no Hyperdrive in between: Wrangler connects the binding
-// straight to this database, so pooling happens only once deployed. Wrangler
-// reads the string from an environment variable, which keeps the password out
-// of wrangler.jsonc. The owner's string is never passed on.
+// Locally there is no Hyperdrive in between: Wrangler connects each binding
+// straight to its database, so pooling happens only once deployed. Wrangler
+// reads the strings from environment variables, which keeps the passwords out
+// of wrangler.jsonc. The owner's strings are never passed on.
 
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { parseEnv } from "node:util";
+import { readTenantUrls } from "./tenant-databases.ts";
 
 const root = path.join(import.meta.dirname, "..");
-const file = path.join(root, ".dev.vars.dev");
-const url = existsSync(file) ? parseEnv(readFileSync(file, "utf8")).CONNECTOR_DATABASE_URL : undefined;
-if (!url) {
-  console.error("No CONNECTOR_DATABASE_URL in .dev.vars.dev. Run: npm run db:connector-password -- .dev.vars.dev");
+const env: NodeJS.ProcessEnv = { ...process.env };
+try {
+  for (const { binding, url } of readTenantUrls("dev", "CONNECTOR_DATABASE_URL")) {
+    env[`CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_${binding}`] = url;
+  }
+} catch (error) {
+  console.error((error as Error).message);
   process.exit(1);
 }
 
 const wrangler = path.join(root, "node_modules", "wrangler", "bin", "wrangler.js");
-const child = spawn(process.execPath, [wrangler, "dev", ...process.argv.slice(2)], {
-  cwd: root,
-  stdio: "inherit",
-  env: { ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: url },
-});
+const child = spawn(process.execPath, [wrangler, "dev", ...process.argv.slice(2)], { cwd: root, stdio: "inherit", env });
 child.on("exit", (code) => process.exit(code ?? 1));

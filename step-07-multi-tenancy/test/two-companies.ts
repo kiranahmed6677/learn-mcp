@@ -9,11 +9,11 @@ import { asOwner, callTool, createTestUser, type TestUser } from "./helpers";
 // filter: the same order ids, the same names under swapped ids, far higher
 // prices, a much higher order number, and the word LEAK wherever it fits.
 
-export async function addCompany(orgId: string, kind: "ours" | "theirs"): Promise<void> {
+export async function addCompany(orgId: string, kind: "ours" | "theirs", inDatabase: typeof asOwner = asOwner): Promise<void> {
   const theirs = kind === "theirs";
   // [id of Tea and North Mart, id of Rice and South Mart]
   const [first, second] = theirs ? [2, 1] : [1, 2];
-  await asOwner(async (c) => {
+  await inDatabase(async (c) => {
     await c.query("INSERT INTO sales.categories (org_id, category_id, name) VALUES ($1, $2, 'Drinks'), ($1, $3, 'Dry goods')", [orgId, first, second]);
     await c.query(
       `INSERT INTO sales.products (org_id, product_id, category_id, name, list_price) VALUES
@@ -100,7 +100,7 @@ export interface Answer {
   output: Output;
 }
 
-async function runAll(token: string): Promise<Answer[]> {
+export async function runAll(token: string): Promise<Answer[]> {
   const cases = Object.entries(TOOL_CASES).flatMap(([tool, list]) => list.map((one) => ({ tool, ...one })));
   const answers: Answer[] = [];
   // A few at a time, so the tests don't use up the branch's connections.

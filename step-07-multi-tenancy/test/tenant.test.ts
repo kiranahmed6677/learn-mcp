@@ -3,7 +3,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requireTenant, type TenantContext } from "../src/tenant/context";
-import { asOwner, callTool, createTestUser, listTools, MCP_URL, mintToken, type TestUser } from "./helpers";
+import { asOwner, callTool, createTestUser, listTools, makeEnterprise, MCP_URL, mintToken, type TestUser } from "./helpers";
 import { TOOL_CASES } from "./two-companies";
 
 // The tenant context (src/tenant/context.ts), tried from outside through /mcp
@@ -111,10 +111,11 @@ describe("the tier", () => {
     env.AUTH_DB.prepare(`INSERT INTO "tenants" ("org_id", "tier", "binding") VALUES (?, ?, ?)`).bind(orgId, tier, binding).run();
   afterEach(() => vi.restoreAllMocks());
 
-  it("never sends an enterprise company to the shared database", async () => {
+  // A typing mistake, the shared database itself, and a name every object has.
+  it.each(["HYPERDRIVE_TYPO", "HYPERDRIVE", "constructor"])("fails with the binding %s, instead of using the shared database", async (binding) => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { orgId, token } = await createTestUser("admin");
-    await setTier(orgId, "enterprise", "HYPERDRIVE_ENTERPRISE");
+    await makeEnterprise(orgId, binding);
     // Rows waiting in the shared database would be found if a call went there.
     await asOwner((c) => c.query("INSERT INTO sales.customers (org_id, name, email, city) VALUES ($1, 'WRONG PLACE', 'w@mart.example', 'Lahore')", [orgId]));
 
@@ -133,6 +134,11 @@ describe("the tier", () => {
     await expect(setTier(orgId, "enterprise", null)).rejects.toThrow(/CHECK/);
     await expect(setTier(orgId, "enterprise", "")).rejects.toThrow(/CHECK/);
     await expect(setTier(orgId, "shared", "HYPERDRIVE_ENTERPRISE")).rejects.toThrow(/CHECK/);
+  });
+
+  it("refuses a second company on the same dedicated database", async () => {
+    await makeEnterprise((await createTestUser("admin")).orgId, "HYPERDRIVE_ONE");
+    await expect(makeEnterprise((await createTestUser("admin")).orgId, "HYPERDRIVE_ONE")).rejects.toThrow(/UNIQUE/);
   });
 });
 

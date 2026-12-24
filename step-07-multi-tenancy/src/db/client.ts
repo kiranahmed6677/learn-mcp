@@ -1,7 +1,7 @@
 import type { ServerContext } from "@modelcontextprotocol/server";
-import { env } from "cloudflare:workers";
 import { Client } from "pg";
 import { requireTenant } from "../tenant/context";
+import { tenantDatabase } from "../tenant/router";
 
 // The Worker reaches Neon only through Hyperdrive, as stockroom_connector: a
 // role that can read and write business rows but can't change the schema
@@ -40,11 +40,11 @@ export async function forTenant<T>(
   fn: (client: Client, orgId: string) => Promise<T>,
   { write = false }: { write?: boolean } = {},
 ): Promise<T> {
-  const { orgId, tier } = requireTenant(ctx);
-  // Until the tenant router exists (instruction 4), only the shared database can
-  // be reached. An enterprise company's rows must never land in it, so refuse.
-  if (tier !== "shared") throw new Error("This company's dedicated database isn't connected yet.");
-  return withConnection(env.HYPERDRIVE.connectionString, async (client) => {
+  const { orgId } = requireTenant(ctx);
+  // The router picks the shared or the company's own database. Everything below
+  // is the same for both, so a dedicated database has the same guards.
+  const database = tenantDatabase(ctx);
+  return withConnection(database.connectionString, async (client) => {
     await client.query(write ? "BEGIN" : "BEGIN READ ONLY");
     try {
       await client.query("SELECT set_config('app.tenant_id', $1, true), set_config('statement_timeout', $2, true)", [
@@ -60,7 +60,7 @@ export async function forTenant<T>(
       await client.query("ROLLBACK").catch(() => {});
       throw error;
     }
-  });
+  }, database.name);
 }
 
 /**
@@ -68,7 +68,11 @@ export async function forTenant<T>(
  * `fn` throws. Not for tools: it sets no company, so row-level security shows
  * them nothing. It is exported for the tests, which also connect as the owner.
  */
-export async function withConnection<T>(connectionString: string, fn: (client: Client) => Promise<T>): Promise<T> {
+export async function withConnection<T>(
+  connectionString: string,
+  fn: (client: Client) => Promise<T>,
+  name = "unnamed", // which database, for the log: never the connection string
+): Promise<T> {
   const client = new Client({ connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
   // Without a listener, a connection that drops mid-request (an idle timeout,
   // a restart) is an unhandled 'error' event that crashes the request. With
@@ -77,7 +81,7 @@ export async function withConnection<T>(connectionString: string, fn: (client: C
   // has been closed"; that is expected, so only errors before then are logged.
   let closing = false;
   client.on("error", (error) => {
-    if (!closing) console.error("postgres connection failed", errorCode(error));
+    if (!closing) console.error("postgres connection failed", name, errorCode(error));
   });
   try {
     // Inside try, so a connection that fails halfway (a timeout) is closed too.

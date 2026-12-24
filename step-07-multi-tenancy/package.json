@@ -9,6 +9,7 @@
     "test": "vitest run",
     "typecheck": "wrangler types && tsc && tsc -p test && tsc -p scripts",
     "db:migrate": "node --env-file=.dev.vars.dev scripts/migrate.ts",
+    "db:migrate:all": "node scripts/migrate-all.ts",
     "db:connector-password": "node scripts/set-connector-password.ts",
     "db:seed": "node --env-file=.dev.vars.dev scripts/seed-company.ts"
   },

@@ -35,7 +35,7 @@ const protectedMcp = requireMcpAuth(
         clientId: result.clientId,
         scopes: typeof claims.scope === "string" ? claims.scope.split(" ") : [],
         expiresAt: typeof claims.exp === "number" ? claims.exp : undefined,
-        extra: { tenant: result.tenant },
+        extra: { tenant: result.tenant, binding: result.binding },
       },
     });
   },

@@ -61,7 +61,7 @@ if (import.meta.main) {
   const file = process.argv[2] ?? "";
   // Only files the root .gitignore hides, so a password can't land in git.
   if (!/^\.dev\.vars\.[a-z0-9-]+$/.test(file) || file.endsWith("example")) {
-    console.error("Usage: npm run db:connector-password -- .dev.vars.dev   (or .dev.vars.test, .dev.vars.step07)");
+    console.error("Usage: npm run db:connector-password -- .dev.vars.dev   (or .dev.vars.test, .dev.vars.step07, .dev.vars.enterprise-dev, .dev.vars.enterprise)");
     process.exit(1);
   }
   const filePath = path.join(import.meta.dirname, "..", file);

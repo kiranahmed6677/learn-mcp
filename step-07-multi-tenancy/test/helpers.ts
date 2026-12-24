@@ -11,6 +11,16 @@ export function asOwner<T>(fn: (client: Client) => Promise<T>): Promise<T> {
   return withConnection((env as unknown as { TEST_OWNER_DATABASE_URL: string }).TEST_OWNER_DATABASE_URL, fn);
 }
 
+/** The same for the database that plays the enterprise company's own. */
+export function asEnterpriseOwner<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+  return withConnection((env as unknown as { TEST_ENTERPRISE_OWNER_DATABASE_URL: string }).TEST_ENTERPRISE_OWNER_DATABASE_URL, fn);
+}
+
+/** Puts a company on the enterprise tier. A binding belongs to one company, so once per test file. */
+export async function makeEnterprise(orgId: string, binding: string = "HYPERDRIVE_ENTERPRISE"): Promise<void> {
+  await env.AUTH_DB.prepare(`INSERT INTO "tenants" ("org_id", "tier", "binding") VALUES (?, 'enterprise', ?)`).bind(orgId, binding).run();
+}
+
 /**
  * Connects exactly as the Worker does, but with no company set (forTenant sets
  * it for tools). That is the connector role, except in test/queries/.

@@ -21,7 +21,8 @@ const claimsSchema = z.object({
 });
 
 export type TenantResult =
-  | { ok: true; tenant: TenantContext; clientId: string }
+  // binding is for the tenant router only, so it isn't part of the context.
+  | { ok: true; tenant: TenantContext; binding: string | null; clientId: string }
   | { ok: false; reason: string };
 
 /** Turns verified token claims into a TenantContext, checking membership in D1 now. */
@@ -37,12 +38,12 @@ export async function loadTenant(claims: Record<string, unknown>, db: D1Database
   // A company with no row in "tenants" is on the shared tier.
   const row = await db
     .prepare(
-      `SELECT m."role", coalesce(t."tier", 'shared') AS "tier"
+      `SELECT m."role", coalesce(t."tier", 'shared') AS "tier", t."binding"
          FROM "member" m LEFT JOIN "tenants" t ON t."org_id" = m."organizationId"
         WHERE m."userId" = ? AND m."organizationId" = ? LIMIT 1`,
     )
     .bind(userId, orgId)
-    .first<{ role: string; tier: string }>();
+    .first<{ role: string; tier: string; binding: string | null }>();
   if (!row) {
     return { ok: false, reason: "You are no longer a member of the company this connection uses. Reconnect to choose another." };
   }
@@ -51,7 +52,7 @@ export async function loadTenant(claims: Record<string, unknown>, db: D1Database
   if (!role) return { ok: false, reason: "Your role in this company doesn't allow using this server." };
   // The table's CHECK allows only the two tiers; parse fails loudly on anything else.
   const tenant = tenantSchema.parse({ orgId, userId, role, tier: row.tier, requestId: crypto.randomUUID() });
-  return { ok: true, tenant, clientId };
+  return { ok: true, tenant, binding: row.binding, clientId };
 }
 
 // Better Auth can store several roles as "admin,member". We only have two:

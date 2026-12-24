@@ -32,8 +32,13 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      // Placeholder until the step-07 config is created, just before the first deploy.
-      "id": "00000000000000000000000000000000"
+      "id": "b46d855c807f43eba3105c45750b2685"
+    },
+    {
+      // The enterprise company's own database (Neon project learn-mcp-enterprise).
+      // Same role and no caching. Only src/tenant/router.ts uses it.
+      "binding": "HYPERDRIVE_ENTERPRISE",
+      "id": "21d808aeec714ad197bab8e3ef4046f8"
     }
   ],
   "observability": {

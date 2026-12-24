@@ -16,7 +16,7 @@ export default defineConfig({
       workerProject("worker", { include: ["test/**/*.test.ts"], exclude: ["test/queries/**"] }),
       // The same Worker connected as the owner, which skips row-level security, to
       // check the company filter in the queries themselves (test/queries/).
-      workerProject("queries", { include: ["test/queries/**/*.test.ts"] }, () => ({ HYPERDRIVE: ownerDatabaseUrl() })),
+      workerProject("queries", { include: ["test/queries/**/*.test.ts"] }, () => ({ HYPERDRIVE: ownerDatabaseUrl(), HYPERDRIVE_ENTERPRISE: enterpriseOwnerDatabaseUrl() })),
       {
         // The migration runner is a Node script, so its tests run in Node.
         test: {
@@ -49,8 +49,9 @@ function workerProject(name: string, files: { include: string[]; exclude?: strin
             TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
             // This run's own Postgres database (scripts/test-database.ts), as the
             // owner. Only the tests use it (asOwner in test/helpers.ts); the
-            // Worker has just its HYPERDRIVE binding.
+            // Worker has just its Hyperdrive bindings.
             TEST_OWNER_DATABASE_URL: ownerDatabaseUrl(),
+            TEST_ENTERPRISE_OWNER_DATABASE_URL: enterpriseOwnerDatabaseUrl(),
           },
           ...(hyperdrives ? { hyperdrives: hyperdrives() } : {}),
         },
@@ -85,7 +86,15 @@ function pgCloudflareForRequire(): Plugin {
 }
 
 function ownerDatabaseUrl(): string {
-  const url = process.env.STEP07_TEST_OWNER_DATABASE_URL;
+  return testUrl("STEP07_TEST_OWNER_DATABASE_URL");
+}
+
+function enterpriseOwnerDatabaseUrl(): string {
+  return testUrl("STEP07_TEST_ENTERPRISE_OWNER_DATABASE_URL");
+}
+
+function testUrl(name: string): string {
+  const url = process.env[name];
   if (!url) throw new Error("No test database: scripts/test-database.ts (the globalSetup) didn't run or failed.");
   return url;
 }
