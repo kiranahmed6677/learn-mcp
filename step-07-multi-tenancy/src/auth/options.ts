@@ -25,7 +25,14 @@ export function buildAuthOptions(config: {
       // so the token check can verify them. No JWT header on ordinary web sessions.
       jwt({ disableSettingJwtHeader: true }),
       // Companies (tenants), members and roles. Your choice 2: the creator is "admin".
-      organization({ creatorRole: "admin" }),
+      organization({
+        creatorRole: "admin",
+        // An invitation can be accepted only with a verified email. The server
+        // sends no email yet, so see TENANCY.md for how an address gets verified.
+        requireEmailVerificationOnInvitation: true,
+        // It would delete the company here and leave all its rows behind in Neon.
+        disableOrganizationDeletion: true,
+      }),
       mcp({
         // The token audience: tokens are minted only for this server's /mcp.
         resource: `${config.baseURL}/mcp`,

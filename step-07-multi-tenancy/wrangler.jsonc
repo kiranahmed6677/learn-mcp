@@ -41,6 +41,14 @@
       "id": "21d808aeec714ad197bab8e3ef4046f8"
     }
   ],
+  // Workers KV: copies of each company's settings. Every key starts with the
+  // company (src/tenant/names.ts). Neon holds the truth.
+  "kv_namespaces": [
+    {
+      "binding": "TENANT_CACHE",
+      "id": "69b535a295a144d78e3a9c3eff75f157"
+    }
+  ],
   "observability": {
     "enabled": true
   },

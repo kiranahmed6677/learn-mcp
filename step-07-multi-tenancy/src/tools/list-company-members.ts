@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { requireTenant } from "../tenant/context";
-import { logToolError, toolError } from "./errors";
+import { adminOnly, logToolError, toolError } from "./errors";
 
 const inputSchema = z.strictObject({
   limit: z
@@ -46,13 +46,8 @@ export function registerListCompanyMembers(server: McpServer): void {
     },
     async ({ limit, offset }, ctx) => {
       const me = requireTenant(ctx);
-      // The role was read from the member table on this very request, so a
-      // demotion takes effect at once.
-      if (me.role !== "admin") {
-        return toolError(
-          `Forbidden (403): only admins of your company can list its members. Your role is ${me.role}. Ask a company admin if you need this list.`,
-        );
-      }
+      const refused = adminOnly(me, "list its members");
+      if (refused) return refused;
 
       let rows;
       try {

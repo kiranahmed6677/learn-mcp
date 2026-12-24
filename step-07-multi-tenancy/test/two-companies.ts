@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import { QUESTION_NAMES } from "../src/sales/questions";
 import { encodeCursor } from "../src/sales/orders";
@@ -40,6 +41,7 @@ export async function addCompany(orgId: string, kind: "ours" | "theirs", inDatab
       await c.query("INSERT INTO sales.products (org_id, product_id, category_id, name, list_price) VALUES ($1, 3, 1, 'LEAK Gold', 9000)", [orgId]);
       await c.query("INSERT INTO sales.customers (org_id, customer_id, name, email, city) VALUES ($1, 3, 'LEAK Mart', 'leak@mart.example', 'LEAK City')", [orgId]);
     }
+    await c.query("INSERT INTO sales.company_settings (org_id, currency, sales_threshold) VALUES ($1, $2, $3)", [orgId, theirs ? "EUR" : "PKR", theirs ? 9000 : 100]);
     // The spreadsheet and its 1NF and 2NF steps, from the same orders.
     const lines = `
       FROM sales.order_items i
@@ -78,6 +80,7 @@ export const TOOL_CASES: Record<string, ToolCase[]> = {
   describe_schema: [
     { args: { design: "all" }, found: (o) => Math.min(...o.tables.map((t: { rowsForYourCompany: number }) => t.rowsForYourCompany)) },
   ],
+  get_company_settings: [{ args: {}, found: (o) => (o.currency === "PKR" && o.salesThreshold === 100 ? 1 : 0) }],
   get_sales_summary: ["month", "product", "customer"].map((groupBy) => ({
     args: { groupBy, limit: 24 },
     found: (o) => Math.min(o.rows.length, o.totals.orders),
@@ -89,8 +92,13 @@ export const TOOL_CASES: Record<string, ToolCase[]> = {
     { args: { product: "tea" }, found: (o) => o.orders.length },
     { args: { cursor: encodeCursor({ orderDate: "2026-02-11", orderId: "SO-1002" }, {}) }, found: (o) => o.orders.length },
   ],
-  // Writes, so it has its own test (checkCreateOrder) instead of a repeated call.
+  list_my_companies: [{ args: {}, found: (o) => o.companies.length }],
+  // These write, so they have their own tests: checkCreateOrder below, and
+  // settings.test.ts and members.test.ts.
   create_order: [],
+  invite_member: [],
+  remove_member: [],
+  update_company_settings: [],
 };
 
 export interface Answer {
@@ -101,6 +109,8 @@ export interface Answer {
 }
 
 export async function runAll(token: string): Promise<Answer[]> {
+  // Empty the settings cache, so every run really asks the database.
+  for (const { name } of (await env.TENANT_CACHE.list()).keys) await env.TENANT_CACHE.delete(name);
   const cases = Object.entries(TOOL_CASES).flatMap(([tool, list]) => list.map((one) => ({ tool, ...one })));
   const answers: Answer[] = [];
   // A few at a time, so the tests don't use up the branch's connections.

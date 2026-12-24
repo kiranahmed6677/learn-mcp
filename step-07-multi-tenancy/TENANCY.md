@@ -59,7 +59,7 @@ Rules for the router:
 
 ## 4. Every place that touches company data
 
-**Now** is the code after instruction 4 (the tenant router). **Plan** is what the next instructions will add. Every tool refuses an input it doesn't know, such as `org_id`.
+**Now** is the code after instruction 5 (settings and members). **Plan** is what the next instructions will add. Every tool refuses an input it doesn't know, such as `org_id`.
 
 ### Tools
 
@@ -68,9 +68,9 @@ Rules for the router:
 | `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` asks the router for the database, then sets the company for one transaction | No change |
 | `create_order` | Sales rows in Neon, writes | `forTenant` with `write: true`, through the router. Members may create orders | No change |
 | `list_company_members` | Names and emails in D1 | Company and role from the tenant context, admin only. D1 has no RLS, so the `WHERE` is the only guard, and it has its own test | No change |
-| `list_my_companies` (new) | Companies in D1 | Does not exist | Filters on the user, not the company. Says to reconnect to switch |
-| `get_company_settings`, `update_company_settings` (new) | Settings in Neon, cached in KV | Do not exist | Router and `tenantKey`. Update is admin only and clears the cache |
-| `invite_member`, `remove_member` (new) | Members and invitations in D1 | Do not exist | Admin only. The company comes from the context. For `remove_member`, name the person by email, because no tool may take a user ID |
+| `list_my_companies` | The user's companies in D1 | Filters on the user from the token, not the company. It can't switch company: it says to reconnect | No change |
+| `get_company_settings`, `update_company_settings` | Settings in Neon, cached in KV | `forTenant` through the router, and `tenantKey` for the cache. Update is admin only and clears the cache | No change |
+| `invite_member`, `remove_member` | Members, invitations, tokens and sessions in D1 | Admin only. The company comes from the tenant context, and every `where` names it. People are named by email, because no tool may take a user ID | No change |
 
 ### Resources and prompts
 
@@ -80,10 +80,10 @@ The server has **none** today. Any added later gets the same tenant context with
 
 | Place | Now | Plan |
 | --- | --- | --- |
-| Neon, shared | 9 tables with forced RLS, reached only through the router and its Hyperdrive config | No change |
-| Neon, enterprise | Its own project and Hyperdrive binding, with the same 9 tables and RLS. Reached only through the router | No change |
+| Neon, shared | 10 tables with forced RLS, reached only through the router and its Hyperdrive config | No change |
+| Neon, enterprise | Its own project and Hyperdrive binding, with the same 10 tables and RLS. Reached only through the router | No change |
 | Hyperdrive cache | Off | Off for every config |
-| Workers KV | Not used. The helper is ready (`src/tenant/names.ts`) | Every key from `tenantKey(ctx, ...)`, such as `org:<orgId>:settings` |
+| Workers KV (`TENANT_CACHE`) | A copy of each company's settings, under `org:<orgId>:settings` from `tenantKey`. Deleted on update, and gone after 5 minutes. If KV fails, the server reads Neon | Every new key from `tenantKey` too |
 | D1 sign-in data | Every query filters on the user or the company. Includes the `tenants` table | The same |
 | Worker memory | Holds no company data | Must stay so |
 
@@ -91,7 +91,7 @@ The server has **none** today. Any added later gets the same tenant context with
 
 | Place | Now | Plan |
 | --- | --- | --- |
-| Tool errors (`src/tools/errors.ts`, `list-company-members.ts`) | `orgId`, `requestId`, tool name and error code, so a problem can be traced to a company | No change |
+| Tool and cache errors (`src/tools/errors.ts`, `src/tenant/settings.ts`) | `orgId`, `requestId`, tool name (or cache action) and error code, so a problem can be traced to a company | No change |
 | Connection errors (`src/db/client.ts`) | The binding's name and error code | No change |
 
 Never logged: rows, SQL, tokens, emails or connection strings.
@@ -101,13 +101,34 @@ Never logged: rows, SQL, tokens, emails or connection strings.
 | Place | Now | Plan |
 | --- | --- | --- |
 | Token check (`src/index.ts`, `src/tenant/context.ts`) | Reads membership, role and tier in D1 on every request | No change |
-| Sign-in pages and `/api/auth/*` | Better Auth checks the browser session | Add a page to accept an invitation, only for the matching verified email |
+| Sign-in pages and `/api/auth/*` | Better Auth checks the browser session. A new token is only made for a company the user is in right now. `/accept-invitation` lets a person join (section 5). Deleting a company from a browser is turned off, because its rows in Neon would stay behind | No change |
 | Page cursor of `list_orders` | Holds a date, an order number and a filter check, but no company | No change needed: used by another company, it only marks a place in that company's own list. A test will prove it |
 | Error messages | The same "not found" for missing and for another company's data | Keep. Test it on both tiers |
 | Scripts (migrate, seed) | Run by hand as the owner. `npm run db:migrate:all` migrates every tenant database; seeding is one database at a time | No change |
 | Queues, Workflows, tasks, events | Not used yet. The type is ready (`src/tenant/envelope.ts`) | Later steps carry a `TenantEnvelope` and check membership again before each action |
 
-## 5. Rules for all new code
+## 5. Members and invitations
+
+- **Inviting:** an admin calls `invite_member` and sends the link to the person. The link works for 7 days. Inviting the same address again renews the same link.
+- **Joining:** the person opens the link, signs in and accepts. Better Auth refuses a different email, an unverified email, and an old or used link.
+- **Removing:** `remove_member` deletes the membership first. The server reads membership on every request, so the person's next call gets a 403. It then deletes their tokens for this company and any open invitation. An admin can't remove themselves, so a company keeps an admin.
+
+### Limit: the server sends no email
+
+An invitation is accepted only for a signed-in user whose **verified** email matches it. But this server sends no email, so nobody can verify an address by themselves. Until it does:
+
+1. The admin sends the invitation link themselves.
+2. The person opens the link and creates an account.
+3. Stockroom's operator confirms, another way (such as a phone call), that the person owns the address **and** that they created this account.
+4. The operator marks the email as verified in D1. Then the person opens the link again.
+
+Step 3 matters because anyone can sign up with any address. Marking an account as verified without asking could let a stranger into a company. Before real clients use this, add a service that sends verification emails.
+
+### Limit: the settings cache
+
+KV can keep an old value in another region for a short time after a change. Neon always has the true value. Nothing that must be exact, such as a payment, may rely on the cached copy.
+
+## 6. Rules for all new code
 
 1. The company comes only from the verified token. No tool takes a company ID or user ID as input.
 2. Only the tenant module builds the context, and only the router picks a business database. `scripts/boundaries.test.ts` fails if a tool mentions a tier or a binding.
@@ -116,7 +137,7 @@ Never logged: rows, SQL, tokens, emails or connection strings.
 5. Every stored name starts with the company, through the helpers.
 6. If the company or its database is unclear, the call fails. It never guesses.
 
-## 6. Test results
+## 7. Test results
 
 To be filled in at instruction 7, for one shared company and one enterprise company.
 

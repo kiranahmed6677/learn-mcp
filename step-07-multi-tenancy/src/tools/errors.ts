@@ -25,6 +25,15 @@ export function databaseError(tenant: TenantContext, tool: string, error: unknow
   return toolError(`The sales database didn't complete the request. It may be waking up after a quiet time. ${advice}`);
 }
 
+/**
+ * Null for an admin; for anyone else, the refusal to return. The role was read
+ * from the member table on this very request, so a demotion counts at once.
+ */
+export function adminOnly({ role }: TenantContext, action: string): CallToolResult | null {
+  if (role === "admin") return null;
+  return toolError(`Forbidden (403): only admins of your company can ${action}. Your role is ${role}. Ask a company admin to do it.`);
+}
+
 /** One log line per failed call. The company comes first, so its lines are easy to find. */
 export function logToolError({ orgId, requestId }: TenantContext, tool: string, error: unknown): void {
   console.error({ orgId, requestId, tool, error: errorCode(error) });

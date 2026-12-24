@@ -1,11 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
+import { registerCompanySettings } from "./tools/company-settings";
 import { registerCompareDesigns } from "./tools/compare-designs";
 import { registerCreateOrder } from "./tools/create-order";
 import { registerDescribeSchema } from "./tools/describe-schema";
 import { registerGetSalesSummary } from "./tools/get-sales-summary";
 import { registerListCompanyMembers } from "./tools/list-company-members";
+import { registerListMyCompanies } from "./tools/list-my-companies";
 import { registerListOrders } from "./tools/list-orders";
+import { registerManageMembers } from "./tools/manage-members";
 
 /**
  * The per-request factory. createMcpHandler calls this once for every request,
@@ -26,11 +29,16 @@ export function createServer(): McpServer {
   registerAnswerBusinessQuestion(server);
   registerCompareDesigns(server);
 
-  // The one tool that writes: a new order, in one transaction.
+  // Writes a new order, in one transaction.
   registerCreateOrder(server);
 
-  // Admin-only: checks the caller's current role on every call.
+  // The user's companies, and this company's settings. Changing them is admin-only.
+  registerListMyCompanies(server);
+  registerCompanySettings(server);
+
+  // Admin-only: each checks the caller's current role on every call.
   registerListCompanyMembers(server);
+  registerManageMembers(server);
 
   return server;
 }

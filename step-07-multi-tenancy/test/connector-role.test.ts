@@ -34,7 +34,7 @@ describe("the connector role", () => {
     expect(rows).toEqual([{ memberships: 0, owned: 0 }]);
   });
 
-  it("can read and write the sales tables, and only read the staging tables", async () => {
+  it("can read and write the sales tables, never delete settings, and only read the staging tables", async () => {
     const { rows } = await asOwner((c) =>
       c.query<{ schema: string; rights: string }>(
         `SELECT DISTINCT n.nspname AS schema,
@@ -45,11 +45,12 @@ describe("the connector role", () => {
                   CASE WHEN has_table_privilege($1, k.oid, 'DELETE') THEN 'delete' END,
                   CASE WHEN has_table_privilege($1, k.oid, 'TRUNCATE') THEN 'truncate' END) AS rights
          FROM pg_class k JOIN pg_namespace n ON n.oid = k.relnamespace
-         WHERE k.relkind = 'r' AND n.nspname IN ('sales', 'staging') ORDER BY 1`,
+         WHERE k.relkind = 'r' AND n.nspname IN ('sales', 'staging') ORDER BY 1, 2`,
         [ROLE],
       ),
     );
     expect(rows).toEqual([
+      { schema: "sales", rights: "select insert update" }, // company_settings
       { schema: "sales", rights: "select insert update delete" },
       { schema: "staging", rights: "select" },
     ]);

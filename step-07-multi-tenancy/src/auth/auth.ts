@@ -11,18 +11,18 @@ export const auth = betterAuth({
       page: "/select-company",
       // The company becomes the consent's reference, which ends up as org_id in the token.
       consentReferenceId: async ({ session, user }) => {
-        const active = session.activeOrganizationId;
-        if (typeof active === "string" && active !== "") return active;
-        // A brand-new account's first session is created before its personal
-        // company, so it has no active company yet. Use the user's company from D1
-        // (with more than one, the picker has already set the active one).
-        const row = await env.AUTH_DB.prepare(
-          `SELECT "organizationId" FROM "member" WHERE "userId" = ? ORDER BY "createdAt" LIMIT 1`,
-        )
+        // Their companies right now: the one chosen in the browser may be one they
+        // were removed from, and a token for it would only ever get a 403.
+        const { results } = await env.AUTH_DB.prepare(`SELECT "organizationId" AS "id" FROM "member" WHERE "userId" = ?`)
           .bind(user.id)
-          .first<{ organizationId: string }>();
-        if (!row) throw new Error("No company selected");
-        return row.organizationId;
+          .all<{ id: string }>();
+        const chosen = results.find((company) => company.id === session.activeOrganizationId);
+        if (chosen) return chosen.id;
+        // No valid choice. With one company there is nothing to choose (a brand-new
+        // account's first session starts before its personal company exists). With
+        // more, never guess: the picker sets one first.
+        if (results.length === 1) return results[0]!.id;
+        throw new Error("No company selected");
       },
       // Show the picker only to someone in more than one company.
       shouldRedirect: async ({ user, isContinuation }): Promise<boolean> => {

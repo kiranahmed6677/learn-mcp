@@ -35,7 +35,7 @@ describe("tenant router", () => {
 
   it.each(["enterprise", "shared"])("every tool of the %s company reads only its own database", async (which) => {
     const answers = await runAll((which === "enterprise" ? enterprise : shared).token);
-    expect(new Set(answers.map((a) => a.tool)).size).toBe(Object.keys(TOOL_CASES).length - 1); // all but create_order
+    expect(new Set(answers.map((a) => a.tool)).size).toBe(Object.values(TOOL_CASES).filter((c) => c.length > 0).length); // all but the ones that write
     for (const { tool, args, found, output } of answers) {
       expect(found, `${tool} ${JSON.stringify(args)}`).toBeGreaterThan(0);
       expect(JSON.stringify(output), `${tool} ${JSON.stringify(args)}`).not.toContain("LEAK");
@@ -52,6 +52,15 @@ describe("tenant router", () => {
     // Its own price is 3. In the other database tea costs 7000.
     expect(result.structuredContent, result.content[0]!.text).toMatchObject({ orderId: "SO-1003", total: 6 });
     expect([await orderCount(own, orgId), await orderCount(other, orgId)]).toEqual([before[0] + 1, before[1]]);
+  });
+
+  it("saves the enterprise company's settings in its own database only", async () => {
+    const thresholds = (inDatabase: typeof asOwner) =>
+      inDatabase(async (c) => (await c.query("SELECT sales_threshold::float8 AS t FROM sales.company_settings WHERE org_id = $1", [enterprise.orgId])).rows);
+    const result = await callTool(enterprise.token, "update_company_settings", { salesThreshold: 555 });
+    expect(result.structuredContent).toMatchObject({ currency: "PKR", salesThreshold: 555 });
+    expect(await thresholds(asEnterpriseOwner)).toEqual([{ t: 555 }]);
+    expect(await thresholds(asOwner)).toEqual([{ t: 9000 }]);
   });
 
   it("the dedicated database still keeps other companies out", async () => {

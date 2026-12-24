@@ -1,7 +1,8 @@
-// The three pages the OAuth flow shows a person: sign in (or create an account),
+// The pages a person sees. Three belong to the OAuth flow: sign in (or create an account),
 // pick a company (only when they have more than one), and approve the client.
 // Each page sends Better Auth the signed query it was opened with (oauth_query),
 // then follows the { url } Better Auth answers with to the next step.
+// The fourth, accept an invitation, is opened from a link and stands alone.
 
 const SHARED_SCRIPT = `
 const oauthQuery = location.search.slice(1);
@@ -91,10 +92,63 @@ document.getElementById("allow").onclick = () => post("/oauth2/consent", { accep
 document.getElementById("deny").onclick = () => post("/oauth2/consent", { accept: false }).then(follow, showError);`,
   );
 
+// Better Auth makes every check: signed in, the invited address, a verified
+// email, not expired, not used. This page only shows what it answers.
+const acceptInvitation = () =>
+  page(
+    "Join a company",
+    `<p id="status">Checking the invitation…</p>
+<div id="account" hidden><form id="sign-in"><input name="email" type="email" placeholder="Email" required autocomplete="email">
+<input name="password" type="password" placeholder="Password" required autocomplete="current-password">
+<button>Sign in</button></form>
+<h2>New here? Create an account</h2>
+<form id="sign-up"><input name="name" placeholder="Your name" required autocomplete="name">
+<input name="email" type="email" placeholder="The invited email" required autocomplete="email">
+<input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required autocomplete="new-password">
+<button>Create account</button></form></div>
+<button id="accept" type="button" hidden>Join</button> <button id="sign-out" type="button" hidden>Use another account</button>`,
+    `const id = new URLSearchParams(location.search).get("id") || "";
+const el = (name) => document.getElementById(name);
+const say = (text) => { el("status").textContent = text; };
+// Not post() from above: this page isn't part of an OAuth flow.
+async function send(path, body) {
+  const res = await fetch("/api/auth" + path, body === undefined ? {} : {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = (data && data.message) || "Request failed (" + res.status + ")";
+    throw new Error(/verif/i.test(message) ? "Your email address isn't confirmed yet. Ask Stockroom to confirm it, then open this link again." : message);
+  }
+  return data;
+}
+async function show() {
+  el("error").textContent = ""; el("accept").hidden = true;
+  const session = await send("/get-session");
+  el("account").hidden = !!session; el("sign-out").hidden = !session;
+  if (!session) return say("Sign in with the address that was invited.");
+  say("Signed in as " + session.user.email + ".");
+  const invitation = await send("/organization/get-invitation?id=" + encodeURIComponent(id));
+  say("Signed in as " + session.user.email + ". Join " + invitation.organizationName + " as " + invitation.role + "?");
+  el("accept").hidden = false;
+}
+for (const form of ["sign-in", "sign-up"]) el(form).addEventListener("submit", (e) => {
+  e.preventDefault();
+  send("/" + form + "/email", Object.fromEntries(new FormData(e.target))).then(show).catch(showError);
+});
+el("sign-out").onclick = () => send("/sign-out", {}).then(show).catch(showError);
+el("accept").onclick = () => send("/organization/accept-invitation", { invitationId: id }).then(() => {
+  el("accept").hidden = true;
+  say("Done. Now disconnect the Stockroom connector in Claude or ChatGPT, connect it again and choose this company.");
+}).catch(showError);
+show().catch(showError);`,
+  );
+
 /** Returns the page for this path, or null if it isn't one of ours. */
 export function authPage(pathname: string): Response | null {
   if (pathname === "/sign-in") return signIn();
   if (pathname === "/select-company") return selectCompany();
   if (pathname === "/consent") return consent();
+  if (pathname === "/accept-invitation") return acceptInvitation();
   return null;
 }

@@ -9,10 +9,17 @@ import { TOOL_CASES } from "./two-companies";
 // The tenant context (src/tenant/context.ts), tried from outside through /mcp
 // with real tokens. Each token stays the same while the database changes.
 
-const NEW_ORDER = { customer: "Nobody", items: [{ product: "Nothing", quantity: 1 }] };
+const WRITE_ARGS: Record<string, Record<string, unknown>> = {
+  create_order: { customer: "Nobody", items: [{ product: "Nothing", quantity: 1 }] },
+  invite_member: { email: "nobody@mart.example" },
+  remove_member: { email: "nobody@mart.example" },
+  update_company_settings: { currency: "PKR" },
+};
+/** These use only the sign-in data in D1, so the tenant router plays no part. */
+const D1_TOOLS = ["invite_member", "list_company_members", "list_my_companies", "remove_member"];
 /** Every tool with input it accepts, so only the thing under test can refuse the call. */
 const VALID_CALLS = Object.entries(TOOL_CASES).map(
-  ([tool, cases]) => [tool, tool === "create_order" ? NEW_ORDER : cases[0]!.args] as const,
+  ([tool, cases]) => [tool, WRITE_ARGS[tool] ?? cases[0]!.args] as const,
 );
 
 const removeFrom = (user: TestUser, orgId: string) =>
@@ -119,7 +126,7 @@ describe("the tier", () => {
     // Rows waiting in the shared database would be found if a call went there.
     await asOwner((c) => c.query("INSERT INTO sales.customers (org_id, name, email, city) VALUES ($1, 'WRONG PLACE', 'w@mart.example', 'Lahore')", [orgId]));
 
-    for (const [tool, args] of VALID_CALLS.filter(([name]) => name !== "list_company_members")) {
+    for (const [tool, args] of VALID_CALLS.filter(([name]) => !D1_TOOLS.includes(name))) {
       const result = await callTool(token, tool, args);
       expect(result.isError, tool).toBe(true);
       expect(JSON.stringify(result)).not.toContain("WRONG PLACE");
