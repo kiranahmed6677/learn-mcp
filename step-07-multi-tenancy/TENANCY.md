@@ -174,7 +174,7 @@ B's rows were also put in A's own database, marked `LEAK`. Without that, many at
 **What this doesn't prove**
 
 - D1 has no RLS, so the member tools have one guard, not two: the company filter in their own query.
-- The tests run on this computer, without the real Hyperdrive and KV network. The deployed server gets its own check in instruction 8.
+- The tests run on this computer, without the real Hyperdrive and KV network. The deployed server was checked by hand on 2026-12-26, with one shared and one enterprise company: see NOTES.md.
 - They cover the attacks we thought of. A new tool must get its own attacks, and a test fails until it does.
 
 ### Not built: single sign-on (SSO)
