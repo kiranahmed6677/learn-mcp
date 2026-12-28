@@ -13,6 +13,7 @@
     "db:connector-password": "node scripts/set-connector-password.ts",
     "db:seed": "node --env-file=.dev.vars.dev scripts/seed-company.ts",
     "embed": "node scripts/embed.ts",
+    "eval:retrieval": "node scripts/eval-retrieval.ts",
     "db:where": "node scripts/which-database.ts"
   },
   "dependencies": {

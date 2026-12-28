@@ -1,0 +1,17 @@
+{
+  "about": "Twelve fixed questions that measure search_sales_policy. expect is the document and line that must be in the top three, or \"abstain\". says is a part of that line, so a rule that moves to another line is noticed. company is the folder in policies/. Decide the right answer from the policies, never from what the search returned.",
+  "questions": [
+    { "company": "shared", "question": "What is the most I can take off the price without asking anyone?", "expect": { "document": "discounts.md", "line": 3 }, "says": "up to 15% off" },
+    { "company": "shared", "question": "Someone is buying from us for the first time. Can I make it cheaper for them?", "expect": { "document": "discounts.md", "line": 5 }, "says": "no discount on their first order" },
+    { "company": "shared", "question": "The box has been opened. Can they send it back?", "expect": { "document": "returns.md", "line": 4 }, "says": "Opened items can't be returned" },
+    { "company": "shared", "question": "Half the bottles were smashed when the truck came. What now?", "expect": { "document": "returns.md", "line": 5 }, "says": "damaged goods within 2 days" },
+    { "company": "shared", "question": "A shop still owes us for last month. May I let them buy more and pay later?", "expect": { "document": "credit-terms.md", "line": 5 }, "says": "no new orders on credit" },
+    { "company": "shared", "question": "Where can visitors park their cars?", "expect": "abstain" },
+    { "company": "enterprise", "question": "What is the most I can take off the price without asking anyone?", "expect": { "document": "discounts.md", "line": 3 }, "says": "up to 5% off" },
+    { "company": "enterprise", "question": "Can I knock something off a label printer?", "expect": { "document": "discounts.md", "line": 5 }, "says": "No discount applies to equipment" },
+    { "company": "enterprise", "question": "They changed their mind and never opened it. Do they get their money back?", "expect": { "document": "returns.md", "line": 3 }, "says": "store credit only" },
+    { "company": "enterprise", "question": "How long do customers have to pay us?", "expect": { "document": "credit-terms.md", "line": 3 }, "says": "within 45 days" },
+    { "company": "enterprise", "question": "What happens if a client settles the bill after the deadline?", "expect": { "document": "credit-terms.md", "line": 5 }, "says": "2% a month" },
+    { "company": "enterprise", "question": "How many holidays do our employees get each year?", "expect": "abstain" }
+  ]
+}

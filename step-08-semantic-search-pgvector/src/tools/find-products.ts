@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { nearestProducts } from "../sales/find-products";
+import { codesIn, nearestProducts } from "../sales/find-products";
 import { searchByMeaning } from "./search-by-meaning";
 
 const inputSchema = z.strictObject({
@@ -9,7 +9,7 @@ const inputSchema = z.strictObject({
     .trim()
     .min(3, { error: "say what the product is for in a few words" })
     .max(300, { error: "use 300 characters or fewer: describe one need at a time" })
-    .describe('What the customer needs, in their own words, such as "something to print shipping labels".'),
+    .describe('What the customer needs, in their own words, such as "something to print shipping labels", or a product code.'),
 });
 
 const outputSchema = z.object({
@@ -22,6 +22,7 @@ const outputSchema = z.object({
       description: z.string(),
       listPrice: z.number().describe("Today's catalog price, in the company's currency."),
       similarity: z.number().describe("How close in meaning, up to 1. It doesn't say that the product fits."),
+      codeMatch: z.boolean().describe("true: the product has the exact code the user gave."),
     }),
   ),
 });
@@ -37,17 +38,17 @@ export function registerFindProducts(server: McpServer): void {
     {
       title: "Find products by need",
       description:
-        "Find products in the user's company's catalog by what they are for, when the user describes a need instead of a name. Returns up to five products with their description and today's price. If abstained is true, say that the catalog has nothing for it. It doesn't know stock levels or delivery times. Not for sales figures: use answer_business_question with top_products or slow_products.",
+        "Find products in the user's company's catalog by what they are for, when the user describes a need instead of a name, or gives a product code. Returns up to five products with their description and today's price. If the user gave a code and no product has codeMatch true, say that the code isn't in the catalog: the others are only similar. If abstained is true, say that the catalog has nothing for it. It doesn't know stock levels or delivery times. Not for sales figures: use answer_business_question with top_products or slow_products.",
       inputSchema,
       outputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ need }, ctx) => {
-      const found = await searchByMeaning(ctx, "find_products", need, nearestProducts);
+      const found = await searchByMeaning(ctx, "find_products", need, (c, orgId, embedding, model) => nearestProducts(c, orgId, embedding, model, codesIn(need)));
       if (!found.ok) return found.error;
       const abstained = found.matches.length === 0;
       const result = { abstained, message: abstained ? ABSTAINED : FOUND, products: found.matches };
-      const lines = found.matches.map((p) => `- ${p.name} (${p.category}, ${p.listPrice.toFixed(2)}, similarity ${p.similarity.toFixed(2)}): ${p.description}`);
+      const lines = found.matches.map((p) => `- ${p.name} (${p.category}, ${p.listPrice.toFixed(2)}, ${p.codeMatch ? "code match" : `similarity ${p.similarity.toFixed(2)}`}): ${p.description}`);
       return { content: [{ type: "text", text: [result.message, ...lines].join("\n") }], structuredContent: result };
     },
   );

@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { TEST_EMBEDDER } from "../src/embeddings/test-embedder";
 import { parsePolicy } from "../src/policies/parse";
 import { savePolicy } from "../src/policies/save";
+import { codesIn } from "../src/sales/find-products";
 import { closeEnough } from "../src/policies/search";
 import { asEnterpriseOwner, asOwner, callTool, createTestUser, makeEnterprise, type TestUser } from "./helpers";
 
@@ -133,7 +134,7 @@ describe("find_products", () => {
     const { structuredContent } = await callTool(us.token, "find_products", { need: "something for printing stickers" });
     expect(structuredContent.abstained).toBe(false);
     expect(structuredContent.products).toEqual([
-      { name: "Label Printer", category: "Things", description: "Prints shipping labels and barcodes.", listPrice: 9.5, similarity: expect.any(Number) },
+      { name: "Label Printer", category: "Things", description: "Prints shipping labels and barcodes.", listPrice: 9.5, similarity: expect.any(Number), codeMatch: false },
     ]);
   });
 
@@ -148,6 +149,28 @@ describe("find_products", () => {
     expect((await callTool(them.token, "find_products", need)).structuredContent.products[0].name).toBe("LEAK Kettle");
     expect((await callTool(us.token, "find_products", need)).structuredContent).toMatchObject({ abstained: true, products: [] });
     expect((await callTool(us.token, "find_products", { need: "mystery box" })).structuredContent.products).toEqual([]);
+  });
+});
+
+describe("product codes", () => {
+  it("knows a code from an amount or a plain word", () => {
+    expect(codesIn("Price of TLP-4471, SKU-4471-B or tlp-4471? And abc123.")).toEqual(["tlp-4471", "sku-4471-b", "abc123"]);
+    expect(codesIn("a 24-pack, 2kg of A4 paper, first-time buyers, 15% off")).toEqual([]);
+  });
+
+  it("finds a product by its exact code, even far below the threshold", async () => {
+    const shop = await createTestUser("member", newOrg("codes"));
+    await addProducts(shop.orgId, [["Bucket", "Holds things, code BKT-7001."], ["Big Bucket", "Holds more things, code BKT-7001-B."], ["Tea", "Tea."]]);
+    const find = async (need: string) =>
+      (await callTool(shop.token, "find_products", { need })).structuredContent.products.filter((p: { codeMatch: boolean }) => p.codeMatch).map((p: { name: string }) => p.name);
+    const long = "please say whether anybody still sells our old favourite item called";
+    const { structuredContent } = await callTool(shop.token, "find_products", { need: `${long} bkt-7001` });
+    expect(structuredContent.products[0]).toMatchObject({ name: "Bucket", codeMatch: true });
+    expect(structuredContent.products[0].similarity).toBeLessThan(TEST_EMBEDDER.threshold);
+    expect(await find("BKT-7001-B")).toEqual(["Big Bucket"]);
+    expect(await find("BKT-700")).toEqual([]); // part of a code isn't the code
+    // Another company asks for the same code.
+    expect((await callTool(us.token, "find_products", { need: `${long} BKT-7001` })).structuredContent).toMatchObject({ abstained: true, products: [] });
   });
 });
 

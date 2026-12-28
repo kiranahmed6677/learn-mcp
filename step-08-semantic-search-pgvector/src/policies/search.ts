@@ -4,6 +4,8 @@ import { toVector } from "../embeddings/model.ts";
 /** Something found by meaning, with how close it is: 1 is the same meaning, 0 is unrelated. */
 export interface Match {
   similarity: number;
+  /** The row holds the exact product code that was asked for. Then the similarity doesn't matter. */
+  codeMatch?: boolean;
 }
 
 export interface PassageMatch extends Match {
@@ -46,9 +48,9 @@ export async function sameModel(client: Client, sql: string, orgId: string, mode
 }
 
 /**
- * Drops everything below the threshold. An empty result means abstain: the
+ * Drops everything below the threshold, except an exact code match. An empty result means abstain: the
  * nearest passage is still the wrong one if nothing is near (book lesson 19.15).
  */
 export function closeEnough<T extends Match>(matches: T[], threshold: number): T[] {
-  return matches.filter((m) => m.similarity >= threshold).map((m) => ({ ...m, similarity: Math.round(m.similarity * 1000) / 1000 }));
+  return matches.filter((m) => m.codeMatch || m.similarity >= threshold).map((m) => ({ ...m, similarity: Math.round(m.similarity * 1000) / 1000 }));
 }

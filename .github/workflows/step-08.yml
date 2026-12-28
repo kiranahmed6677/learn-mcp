@@ -1,0 +1,60 @@
+# Checks step 08 on every push that changes it: types, tests and the retrieval
+# question set. It uses no secrets: Postgres is a temporary container that only
+# this run can reach, and the embeddings come from the stand-in embedder.
+name: step-08
+
+on:
+  push:
+    paths: ["step-08-semantic-search-pgvector/**", ".github/workflows/step-08.yml"]
+  workflow_dispatch: # the "Run workflow" button
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless.
+concurrency:
+  group: step-08-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: step-08-semantic-search-pgvector
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        # The same Postgres and pgvector versions as the Neon branches.
+        image: pgvector/pgvector:0.8.7-pg18
+        env:
+          POSTGRES_PASSWORD: only-for-this-run
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: step-08-semantic-search-pgvector/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      # The migrations create the weak role, and then it gets a password of its own.
+      - name: Prepare the test database
+        env:
+          DATABASE_URL: postgresql://postgres:only-for-this-run@localhost:5432/postgres
+        run: |
+          echo "TEST_DATABASE_URL=$DATABASE_URL" > .dev.vars.test
+          node scripts/migrate.ts
+          npm run db:connector-password -- .dev.vars.test
+      - run: npm test
+      # Fails if either number drops below evals/baseline.json.
+      - run: npm run eval:retrieval -- test

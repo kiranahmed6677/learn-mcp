@@ -16,7 +16,13 @@ export interface Embedder {
   embed(texts: string[]): Promise<number[][]>;
 }
 
-/** BAAI's bge-m3 on Cloudflare Workers AI. The threshold is a first guess until the question set tunes it. */
+/**
+ * BAAI's bge-m3 on Cloudflare Workers AI. The threshold comes from npm run
+ * eval:retrieval: 0.5 finds 9 of 10 answers and abstains on 1 of 2 off-topic
+ * questions. Abstaining on both takes about 0.555, which loses an answer the
+ * policies do have (damaged goods, 0.511). Twelve questions are few, so measure
+ * again when the policies grow.
+ */
 export const BGE_M3 = { model: "@cf/baai/bge-m3", threshold: 0.5 } as const;
 
 /** How many texts bge-m3 takes in one call. */

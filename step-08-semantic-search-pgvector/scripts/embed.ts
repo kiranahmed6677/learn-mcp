@@ -86,7 +86,7 @@ export async function embedCompany(
 }
 
 /** One transaction with the company set, as forTenant does in the Worker. */
-async function inCompany<T>(client: pg.Client, orgId: string, fn: () => Promise<T>): Promise<T> {
+export async function inCompany<T>(client: pg.Client, orgId: string, fn: () => Promise<T>): Promise<T> {
   await client.query("BEGIN");
   try {
     await setCompany(client, orgId);
