@@ -1,0 +1,12 @@
+# Your Neon "step-08-dev" branch (project learn-mcp-2). Copy this file to .dev.vars.dev (git-ignored).
+# Make .dev.vars.step08 the same way, for the "step-08" (production) branch.
+# For the enterprise company's own database (Neon project learn-mcp-enterprise),
+# make .dev.vars.enterprise-dev (branch "step-08-dev") and .dev.vars.enterprise (branch
+# "step-08"). Never commit any of them.
+
+# The owner role's direct connection string (Neon console: Connect, pick the
+# branch, connection pooling off). Only the migration and seed scripts use it.
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=verify-full
+
+# `npm run db:connector-password -- .dev.vars.dev` adds CONNECTOR_DATABASE_URL
+# below: the stockroom_connector role, which `npm run dev` connects as.
