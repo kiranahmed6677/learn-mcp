@@ -29,18 +29,17 @@
   // Cloudflare Hyperdrive: pooled connections to the step-08 Neon branch, as the
   // stockroom_connector role, with query caching off. Its cache doesn't see which
   // company a transaction is for, so it could hand one company another's rows.
-  // The all-zero ids are placeholders until the step 08 configs are created, just
-  // before the first deploy. Local work and tests do not use the ids.
+  // Local work and tests do not use the ids.
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "00000000000000000000000000000000"
+      "id": "197eb5c4e8f34b45a2a783899f613d0c"
     },
     {
       // The enterprise company's own database (Neon project learn-mcp-enterprise).
       // Same role and no caching. Only src/tenant/router.ts uses it.
       "binding": "HYPERDRIVE_ENTERPRISE",
-      "id": "00000000000000000000000000000000"
+      "id": "b0bfcd6b22b54e8bb15f2b5ace4ddfd6"
     }
   ],
   // Workers KV: copies of each company's settings. Every key starts with the
