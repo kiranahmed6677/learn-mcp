@@ -50,12 +50,16 @@ jobs:
       # The owner has the same rights as Neon's: it may create databases and roles
       # and skips row-level security, but it isn't a superuser. A superuser may do
       # everything, so tests that something is forbidden would mean nothing.
+      # Neon lets that owner turn on pgvector; standard Postgres lets only a
+      # superuser. So the superuser adds it to template1, which every new database
+      # is copied from, and migration 0010 finds it already there.
       # Then the migrations create the weak role, and it gets its own password.
       - name: Prepare the test database
         env:
           PGPASSWORD: only-for-this-run
           DATABASE_URL: postgresql://step08_owner:only-for-this-run@localhost:5432/step08
         run: |
+          psql -h localhost -U postgres -d template1 -v ON_ERROR_STOP=1 -c "CREATE EXTENSION vector"
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
             -c "CREATE ROLE step08_owner LOGIN PASSWORD 'only-for-this-run' CREATEDB CREATEROLE BYPASSRLS" \
             -c "GRANT pg_signal_backend TO step08_owner" \
