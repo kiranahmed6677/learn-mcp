@@ -12,6 +12,7 @@
     "db:migrate:all": "node scripts/migrate-all.ts",
     "db:connector-password": "node scripts/set-connector-password.ts",
     "db:seed": "node --env-file=.dev.vars.dev scripts/seed-company.ts",
+    "embed": "node scripts/embed.ts",
     "db:where": "node scripts/which-database.ts"
   },
   "dependencies": {

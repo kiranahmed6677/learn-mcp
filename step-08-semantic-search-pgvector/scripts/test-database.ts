@@ -28,7 +28,7 @@ export function testServerUrl(): string {
 }
 
 /** The test branch's stockroom_connector login, made by `npm run db:connector-password`. */
-function connectorServerUrl(): string {
+export function connectorServerUrl(): string {
   const url = process.env.CONNECTOR_DATABASE_URL;
   if (!url) throw new Error("No CONNECTOR_DATABASE_URL in .dev.vars.test. Run: npm run db:connector-password -- .dev.vars.test");
   return url;

@@ -18,7 +18,7 @@ import { describeTarget } from "./migrate.ts";
 export const DEMO_ORG_ID = "org_demo_stockroom";
 
 // Better Auth ids are letters and digits; allow - and _ too, and nothing else.
-const ORG_ID = /^[A-Za-z0-9_-]{1,64}$/;
+export const ORG_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 // Parents before children, so every foreign key finds its row.
 const TABLES = [
@@ -85,7 +85,7 @@ export async function seedCompany(
 }
 
 /** Sets the company for the rest of this transaction, as forTenant does in the Worker. */
-async function setCompany(client: pg.Client, orgId: string): Promise<void> {
+export async function setCompany(client: pg.Client, orgId: string): Promise<void> {
   await client.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);
 }
 

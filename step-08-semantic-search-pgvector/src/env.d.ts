@@ -6,5 +6,7 @@ declare namespace Cloudflare {
   interface Env {
     /** .dev.vars locally, `wrangler secret put` when deployed. */
     BETTER_AUTH_SECRET: string;
+    /** "test" in vitest.config.ts, to use the stand-in embedder. Not set anywhere else. */
+    EMBEDDINGS?: string;
   }
 }

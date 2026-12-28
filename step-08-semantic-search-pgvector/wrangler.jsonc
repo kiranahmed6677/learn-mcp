@@ -51,6 +51,12 @@
       "id": "75d531424ab04777b6cf7001fd491a8e"
     }
   ],
+  // Workers AI: turns text into embeddings (src/embeddings/embed.ts). It has no
+  // local version, so `npm run dev` calls the real one and uses the free allowance.
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  },
   "observability": {
     "enabled": true
   },

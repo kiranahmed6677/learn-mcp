@@ -39,12 +39,16 @@ function workerProject(name: string, files: { include: string[]; exclude?: strin
     plugins: [
       cloudflareTest(async () => ({
         wrangler: { configPath: "./wrangler.jsonc" },
+        // Never call Cloudflare from a test: no network, no login and no cost.
+        remoteBindings: false,
         miniflare: {
           bindings: {
             // Test-only values, so tests never depend on your .dev.vars (CI has none).
             // localhost, because MCP resources must be https except on loopback hosts.
             BETTER_AUTH_SECRET: "test-only-secret-not-used-anywhere-else-0123456789",
             BETTER_AUTH_URL: "http://localhost:8787",
+            // The stand-in for the embeddings model (src/embeddings/test-embedder.ts).
+            EMBEDDINGS: "test",
             // Better Auth's tables, applied to the test D1 by test/apply-migrations.ts.
             TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
             // This run's own Postgres database (scripts/test-database.ts), as the
