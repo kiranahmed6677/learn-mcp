@@ -151,7 +151,11 @@ KV can keep an old value in another region for a short time after a change. Neon
 
 ## 7. Test results
 
-Run on 2026-12-28, before the deploy: **all 453 tests pass**. The live server is not tested yet.
+Run on 2026-12-28: **all 453 tests pass**.
+
+**On the live server,** the same questions in Claude (shared company) and ChatGPT (enterprise company) gave each company its own rule: 15% and 5% as the largest discount without approval. A read-only check of both live databases found none of either company's orders, rules or products in the other's database.
+
+The live enterprise database also holds the step 07 enterprise company, because its branch was copied from step 07's. Row-level security hides it. A real client's dedicated database should hold only that client.
 
 | What | Where | Result |
 | --- | --- | --- |
