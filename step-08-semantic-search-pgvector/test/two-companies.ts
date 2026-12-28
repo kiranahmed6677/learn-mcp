@@ -42,6 +42,13 @@ export async function addCompany(orgId: string, kind: "ours" | "theirs", inDatab
       await c.query("INSERT INTO sales.customers (org_id, customer_id, name, email, city) VALUES ($1, 3, 'LEAK Mart', 'leak@mart.example', 'LEAK City')", [orgId]);
     }
     await c.query("INSERT INTO sales.company_settings (org_id, currency, sales_threshold) VALUES ($1, $2, $3)", [orgId, theirs ? "EUR" : "PKR", theirs ? 9000 : 100]);
+    // Both companies have a document of the same name, with a rule on the same line.
+    await c.query("INSERT INTO sales.policy_documents (org_id, document_id, title) VALUES ($1, 'returns.md', $2)", [orgId, theirs ? "LEAK Returns" : "Returns"]);
+    await c.query(
+      `INSERT INTO sales.policy_passages (org_id, document_id, line, content, embedding, embedding_model)
+       VALUES ($1, 'returns.md', 3, $2, $3::vector, 'test')`,
+      [orgId, theirs ? "LEAK: returns within 99 days." : "Returns within 14 days.", JSON.stringify([1, ...Array<number>(1023).fill(0)])],
+    );
     // The spreadsheet and its 1NF and 2NF steps, from the same orders.
     const lines = `
       FROM sales.order_items i

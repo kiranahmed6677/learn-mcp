@@ -34,7 +34,7 @@ describe("the connector role", () => {
     expect(rows).toEqual([{ memberships: 0, owned: 0 }]);
   });
 
-  it("can read and write the sales tables, never delete settings, and only read the staging tables", async () => {
+  it("can read and write the sales tables, with fewer rights on settings and policies, and only read the staging tables", async () => {
     const { rows } = await asOwner((c) =>
       c.query<{ schema: string; rights: string }>(
         `SELECT DISTINCT n.nspname AS schema,
@@ -50,7 +50,8 @@ describe("the connector role", () => {
       ),
     );
     expect(rows).toEqual([
-      { schema: "sales", rights: "select insert update" }, // company_settings
+      { schema: "sales", rights: "select insert delete" }, // policy_passages: replaced, never edited
+      { schema: "sales", rights: "select insert update" }, // company_settings, policy_documents
       { schema: "sales", rights: "select insert update delete" },
       { schema: "staging", rights: "select" },
     ]);

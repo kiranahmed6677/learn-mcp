@@ -28,6 +28,7 @@ async function countsFor(orgId: string): Promise<Record<string, number>> {
       `SELECT (SELECT count(*)::int FROM staging.flat_sales WHERE org_id = $1) AS flat,
               (SELECT count(*)::int FROM sales.customers   WHERE org_id = $1) AS customers,
               (SELECT count(*)::int FROM sales.products    WHERE org_id = $1) AS products,
+              (SELECT count(description)::int FROM sales.products WHERE org_id = $1) AS descriptions,
               (SELECT count(*)::int FROM sales.orders      WHERE org_id = $1) AS orders,
               (SELECT count(*)::int FROM sales.order_items WHERE org_id = $1) AS items`,
       [orgId],

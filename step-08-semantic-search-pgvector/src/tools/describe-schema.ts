@@ -11,7 +11,7 @@ const TABLES = {
   normalized: {
     "sales.customers": "One row per customer: name, email and current city.",
     "sales.categories": "One row per product category.",
-    "sales.products": "One row per product, with its category and today's catalog price (list_price).",
+    "sales.products": "One row per product, with its category, today's catalog price (list_price) and a description used to find it by meaning.",
     "sales.orders": "One row per order: who ordered and when.",
     "sales.order_items":
       "One row per order line: which product, how many, and unit_price, the price actually paid (a copy on purpose, so past sales keep their price when the catalog changes).",
@@ -66,7 +66,8 @@ const KEYS_SQL = `
 
 const COLUMNS_SQL = `
   SELECT table_schema || '.' || table_name AS "table", column_name AS name,
-         data_type AS type, is_nullable = 'YES' AS nullable
+         -- An added type, such as pgvector's vector, has its name in udt_name.
+         CASE data_type WHEN 'USER-DEFINED' THEN udt_name ELSE data_type END AS type, is_nullable = 'YES' AS nullable
   FROM information_schema.columns
   WHERE table_schema || '.' || table_name = ANY($1)
   ORDER BY 1, ordinal_position`;
