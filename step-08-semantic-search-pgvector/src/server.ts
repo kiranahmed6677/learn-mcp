@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import { registerAddPolicyDocument } from "./tools/add-policy-document";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
 import { registerCompanySettings } from "./tools/company-settings";
 import { registerCompareDesigns } from "./tools/compare-designs";
@@ -34,6 +35,8 @@ export function createServer(): McpServer {
   // Search by meaning: they cite what they found, or say that nothing is close.
   registerSearchSalesPolicy(server);
   registerFindProducts(server);
+  // Admin-only: adds or replaces a document, with its embeddings, in one transaction.
+  registerAddPolicyDocument(server);
 
   // Writes a new order, in one transaction.
   registerCreateOrder(server);

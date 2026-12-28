@@ -10,6 +10,7 @@ import { TOOL_CASES } from "./two-companies";
 // with real tokens. Each token stays the same while the database changes.
 
 const WRITE_ARGS: Record<string, Record<string, unknown>> = {
+  add_policy_document: { document: "attack.md", text: "# Attack\n1. A rule." },
   create_order: { customer: "Nobody", items: [{ product: "Nothing", quantity: 1 }] },
   invite_member: { email: "nobody@mart.example" },
   remove_member: { email: "nobody@mart.example" },

@@ -7,6 +7,7 @@ describe("tool list", () => {
     const { token } = await createTestUser();
     const tools = await listTools(token);
     expect(tools.map((t) => t.name).sort()).toEqual([
+      "add_policy_document",
       "answer_business_question",
       "compare_designs",
       "create_order",
@@ -25,6 +26,7 @@ describe("tool list", () => {
     // Clients use these hints to decide when to ask the user first.
     for (const tool of tools) {
       const writes: Record<string, { destructiveHint: boolean; idempotentHint: boolean }> = {
+        add_policy_document: { destructiveHint: true, idempotentHint: true },
         create_order: { destructiveHint: false, idempotentHint: false },
         invite_member: { destructiveHint: false, idempotentHint: true },
         remove_member: { destructiveHint: true, idempotentHint: true },

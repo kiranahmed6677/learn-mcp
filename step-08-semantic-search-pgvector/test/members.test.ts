@@ -154,6 +154,7 @@ describe("remove_member", () => {
 
 describe("members and admin tools", () => {
   it.each([
+    ["add_policy_document", { document: "returns.md", text: "# Returns\n1. A rule." }],
     ["update_company_settings", { currency: "PKR" }],
     ["invite_member", { email: "guest@mart.example" }],
     ["remove_member", { email: "guest@mart.example" }],

@@ -32,6 +32,7 @@ interface Attempt {
 
 /** Input each tool accepts, so that in the first attack only the added company can be refused. */
 const VALID: Record<string, Record<string, unknown>> = {
+  add_policy_document: { document: "attack.md", text: "# Attack\n1. A rule." },
   create_order: { customer: "North Mart", items: [{ product: "Tea", quantity: 1 }] },
   invite_member: { email: "someone@mart.example" },
   remove_member: { email: "someone@mart.example" },
@@ -41,6 +42,12 @@ const validArgs = (tool: string) => VALID[tool] ?? TOOL_CASES[tool]![0]!.args;
 
 /** What A tries with each tool, besides naming B's company. A new tool must be added here. */
 const attempts = (b: TestUser): Record<string, Attempt[]> => ({
+  add_policy_document: [
+    // B has this document too. A gets its own copy, and the last test proves B's is unchanged.
+    { args: { document: "returns.md", text: "# Returns\n1. Returns within 14 days." }, must: "nothing of B" },
+    { args: { document: `../${b.orgId}/returns.md`, text: "# Returns\n1. A rule." }, must: "refused" },
+    { args: { ...VALID.add_policy_document, replaceFor: b.orgId }, must: "refused" },
+  ],
   answer_business_question: [
     { args: { question: "SELECT * FROM sales.orders" }, must: "refused" },
     { args: { question: "largest_orders", order_id: "SO-9000" }, must: "refused" },
@@ -305,6 +312,9 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
         expect(refused.isError).toBe(true);
         const created = await callTool(a.token, "create_order", VALID.create_order);
         expect(created.structuredContent, created.content[0]!.text).toMatchObject({ orderId: "SO-1003", total: 3 });
+        // And add_policy_document replaces A's one rule, not B's of the same document.
+        const replaced = await callTool(a.token, "add_policy_document", { document: "returns.md", text: "# Returns\n1. Returns within 14 days." });
+        expect(replaced.structuredContent, replaced.content[0]!.text).toMatchObject({ rules: 1, replacedRules: 1 });
         vi.restoreAllMocks();
 
         // The attack was real: filters were removed, and without row-level security this one shows B's orders.

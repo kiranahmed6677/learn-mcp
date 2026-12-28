@@ -111,7 +111,8 @@ export const TOOL_CASES: Record<string, ToolCase[]> = {
   list_my_companies: [{ args: {}, found: (o) => o.companies.length }],
   search_sales_policy: [{ args: { question: "How many days for returns?" }, found: (o) => o.passages.length }],
   // These write, so they have their own tests: checkCreateOrder below, and
-  // settings.test.ts and members.test.ts.
+  // settings.test.ts, members.test.ts and add-policy.test.ts.
+  add_policy_document: [],
   create_order: [],
   invite_member: [],
   remove_member: [],
@@ -172,6 +173,18 @@ export function checkAnswers(tool: string, { before, after }: TwoCompanies): voi
     expect(after[i]!.output, `${label} is the same after another company arrives`).toEqual(answer.output);
     expect(JSON.stringify(after[i]!.output), label).not.toContain("LEAK");
   });
+}
+
+/** add_policy_document replaces our document of that name, never the other company's. */
+export async function checkAddPolicy({ us, them }: TwoCompanies): Promise<void> {
+  const theirRows = () =>
+    asOwner(async (c) => (await c.query("SELECT d.title, d.updated_at, p.line, p.content FROM sales.policy_documents d JOIN sales.policy_passages p USING (org_id, document_id) WHERE org_id = $1", [them.orgId])).rows);
+  const rowsBefore = await theirRows();
+  expect(rowsBefore).toHaveLength(1);
+  const saved = await callTool(us.token, "add_policy_document", { document: "returns.md", text: "# Returns\n1. Returns within 21 days.\n2. No opened items." });
+  // One old rule removed: ours. Two would mean theirs went too.
+  expect(saved.structuredContent, saved.content[0]?.text).toEqual({ document: "returns.md", title: "Returns", rules: 2, replacedRules: 1 });
+  expect(await theirRows()).toEqual(rowsBefore);
 }
 
 /** create_order uses only our customers, products, prices and order numbers, and leaves the other company alone. */
