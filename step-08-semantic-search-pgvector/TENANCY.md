@@ -59,7 +59,7 @@ Rules for the router:
 
 ## 4. Every place that touches company data
 
-**Now** is the code copied from step 07. **Plan** is what step 07 still expected to add; search by meaning is not covered yet. Every tool refuses an input it doesn't know, such as `org_id`.
+**Now** is the code of step 08, with search by meaning. **Plan** is what a later change must keep to. Every tool refuses an input it doesn't know, such as `org_id`.
 
 ### Tools
 
@@ -67,6 +67,8 @@ Rules for the router:
 | --- | --- | --- | --- |
 | `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` asks the router for the database, then sets the company for one transaction | No change |
 | `create_order` | Sales rows in Neon, writes | `forTenant` with `write: true`, through the router. Members may create orders | No change |
+| `search_sales_policy`, `find_products` | Policy rules, product descriptions and their embeddings in Neon, read only | The question becomes an embedding first. Then `forTenant` searches the company's own rows: the query filters on `org_id`, and RLS filters again. Below the threshold they return nothing | No change |
+| `add_policy_document` | Policy documents and passages in Neon, writes | Admin only, checked before any AI is used. `forTenant` with `write: true` replaces the company's own document in one transaction | No change |
 | `list_company_members` | Names and emails in D1 | Company and role from the tenant context, admin only. D1 has no RLS, so the `WHERE` is the only guard, and it has its own test | No change |
 | `list_my_companies` | The user's companies in D1 | Filters on the user from the token, not the company. It can't switch company: it says to reconnect | No change |
 | `get_company_settings`, `update_company_settings` | Settings in Neon, cached in KV | `forTenant` through the router, and `tenantKey` for the cache. Update is admin only and clears the cache | No change |
@@ -80,12 +82,21 @@ The server has **none** today, and the cross-tenant tests fail when one is added
 
 | Place | Now | Plan |
 | --- | --- | --- |
-| Neon, shared | 10 tables with forced RLS, reached only through the router and its Hyperdrive config | No change |
-| Neon, enterprise | Its own project and Hyperdrive binding, with the same 10 tables and RLS. Reached only through the router | No change |
+| Neon, shared | 12 tables with forced RLS, reached only through the router and its Hyperdrive config | No change |
+| Neon, enterprise | Its own project and Hyperdrive binding, with the same 12 tables and RLS. Reached only through the router | No change |
+| Embeddings | On the same row as their company and text, so RLS covers them too. They can give away what a text is about, so they are treated like the text itself | The same for any new embedding |
+| Vector index | One index per database holds every company's passages. See the limit below | No change |
+| Workers AI | Gets the text of questions, policy rules and product descriptions, to make the embeddings. It gets no company or user ID from this server | Tell clients that this text leaves the database |
 | Hyperdrive cache | Off | Off for every config |
 | Workers KV (`TENANT_CACHE`) | A copy of each company's settings, under `org:<orgId>:settings` from `tenantKey`. Deleted on update, and gone after 5 minutes. If KV fails, the server reads Neon | Every new key from `tenantKey` too |
 | D1 sign-in data | Every query filters on the user or the company. Includes the `tenants` table | The same |
 | Worker memory | Holds no company data | Must stay so |
+
+### The shared vector index
+
+The index finds the nearest passages of **all** companies in the database, and Postgres drops the other companies' rows afterwards. This leaks nothing, but a small company could get too few results, or none. In a test with 5,992 made-up passages, forcing the index gave a company with 12 passages 0 results instead of 3.
+
+So `forTenant` sets `hnsw.iterative_scan = strict_order`: the index keeps looking until there are enough. `test/vector-index.test.ts` proves it. Postgres also prefers the exact search for small companies, and then this can't happen.
 
 ### Logs
 
@@ -94,7 +105,7 @@ The server has **none** today, and the cross-tenant tests fail when one is added
 | Tool and cache errors (`src/tools/errors.ts`, `src/tenant/settings.ts`) | `orgId`, `requestId`, tool name (or cache action) and error code, so a problem can be traced to a company | No change |
 | Connection errors (`src/db/client.ts`) | The binding's name and error code | No change |
 
-Never logged: rows, SQL, tokens, emails or connection strings.
+Never logged: rows, questions, policy text, SQL, tokens, emails or connection strings.
 
 ### Other places
 
@@ -105,6 +116,7 @@ Never logged: rows, SQL, tokens, emails or connection strings.
 | Page cursor of `list_orders` | Holds a date, an order number and a filter check, but no company | No change needed: used by another company, it only marks a place in that company's own list. Tests prove it on both tiers |
 | Error messages | The same "not found" for missing and for another company's data | Keep. Tested on both tiers |
 | Scripts (migrate, seed) | Run by hand as the owner. `npm run db:migrate:all` migrates every tenant database; seeding is one database at a time | No change |
+| Scripts (`embed`, `eval:retrieval`) | Run by hand as the Worker's weak role, with the company set, so RLS applies to them too. Their Workers AI token is in a git-ignored file | No change |
 | Queues, Workflows, tasks, events | Not used yet. The type is ready (`src/tenant/envelope.ts`) | Later steps carry a `TenantEnvelope` and check membership again before each action |
 
 ## 5. Members and invitations
@@ -139,7 +151,18 @@ KV can keep an old value in another region for a short time after a change. Neon
 
 ## 7. Test results
 
-Not recorded for step 08 yet. The cross-tenant tests are in `test/tenancy/`.
+Run on 2026-12-28, before the deploy: **all 453 tests pass**. The live server is not tested yet.
+
+| What | Where | Result |
+| --- | --- | --- |
+| Every tool attacked in both directions: shared company against enterprise, and the other way round | `test/tenancy/` | Nothing of the other company |
+| The same tools with the company filter removed from every query | `test/tenancy/` | RLS alone still keeps them apart |
+| The same tools with RLS skipped | `test/queries/` | The filters alone still keep them apart |
+| A search where another company's passage or product is the closest match | `test/search.test.ts` | Never returned |
+| A document replaced while another company has one of the same name | `test/two-companies.ts` | The other company's is unchanged |
+| A small company searching through the shared vector index | `test/vector-index.test.ts` | Gets all its results |
+
+Each of these mistakes was planted once, and a test failed each time: RLS off on the passages, no company filter in the policy search, no threshold, no admin check, and no company filter when deleting old rules.
 
 ### Not built: single sign-on (SSO)
 
@@ -150,5 +173,7 @@ Instruction 6 is optional and was **skipped**. Everybody signs in with an email 
 - [Neon: multitenancy](https://neon.com/docs/guides/multitenancy) and [Neon plans](https://neon.com/docs/introduction/plans)
 - [Hyperdrive limits](https://developers.cloudflare.com/hyperdrive/platform/limits/)
 - Book lessons [18.10](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/where-the-tenant-comes-from/), [18.12](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-else-carries-the-company/), [19.7](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/three-ways-to-keep-data-apart/), [19.9](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/one-company-per-transaction/) and [19.10](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/where-the-guarantee-stops/)
+
+- Book lessons [19.13](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/retrieval-from-zero/) and [19.14](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/embeddings-and-pgvector-in-depth/), and [pgvector: iterative index scans](https://github.com/pgvector/pgvector#iterative-index-scans)
 
 Limits and prices were checked on 2026-12-24 and can change.

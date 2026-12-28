@@ -47,11 +47,19 @@ jobs:
           cache-dependency-path: step-08-semantic-search-pgvector/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      # The migrations create the weak role, and then it gets a password of its own.
+      # The owner has the same rights as Neon's: it may create databases and roles
+      # and skips row-level security, but it isn't a superuser. A superuser may do
+      # everything, so tests that something is forbidden would mean nothing.
+      # Then the migrations create the weak role, and it gets its own password.
       - name: Prepare the test database
         env:
-          DATABASE_URL: postgresql://postgres:only-for-this-run@localhost:5432/postgres
+          PGPASSWORD: only-for-this-run
+          DATABASE_URL: postgresql://step08_owner:only-for-this-run@localhost:5432/step08
         run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE step08_owner LOGIN PASSWORD 'only-for-this-run' CREATEDB CREATEROLE BYPASSRLS" \
+            -c "GRANT pg_signal_backend TO step08_owner" \
+            -c "CREATE DATABASE step08 OWNER step08_owner"
           echo "TEST_DATABASE_URL=$DATABASE_URL" > .dev.vars.test
           node scripts/migrate.ts
           npm run db:connector-password -- .dev.vars.test

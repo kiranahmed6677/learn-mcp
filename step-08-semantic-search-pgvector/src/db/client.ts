@@ -33,6 +33,10 @@ const QUERY_TIMEOUT_MS = 5_000;
  * rows. Queries still filter on `orgId` themselves: two guards, so one mistake
  * in either place doesn't show a company somebody else's rows.
  *
+ * The vector index holds every company's passages, and Postgres drops the others'
+ * after the index has found them. hnsw.iterative_scan makes it keep looking, so a
+ * small company still gets all its results (db/migrations/0011).
+ *
  * Transactions are read-only unless a tool says `{ write: true }`.
  */
 export async function forTenant<T>(
@@ -47,10 +51,10 @@ export async function forTenant<T>(
   return withConnection(database.connectionString, async (client) => {
     await client.query(write ? "BEGIN" : "BEGIN READ ONLY");
     try {
-      await client.query("SELECT set_config('app.tenant_id', $1, true), set_config('statement_timeout', $2, true)", [
-        orgId,
-        String(QUERY_TIMEOUT_MS),
-      ]);
+      await client.query(
+        "SELECT set_config('app.tenant_id', $1, true), set_config('statement_timeout', $2, true), set_config('hnsw.iterative_scan', 'strict_order', true)",
+        [orgId, String(QUERY_TIMEOUT_MS)],
+      );
       const result = await fn(client, orgId);
       await client.query("COMMIT");
       return result;
