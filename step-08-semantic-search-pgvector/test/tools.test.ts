@@ -11,6 +11,7 @@ describe("tool list", () => {
       "compare_designs",
       "create_order",
       "describe_schema",
+      "find_products",
       "get_company_settings",
       "get_sales_summary",
       "invite_member",
@@ -18,6 +19,7 @@ describe("tool list", () => {
       "list_my_companies",
       "list_orders",
       "remove_member",
+      "search_sales_policy",
       "update_company_settings",
     ]);
     // Clients use these hints to decide when to ask the user first.

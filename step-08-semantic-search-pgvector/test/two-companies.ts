@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import { QUESTION_NAMES } from "../src/sales/questions";
 import { encodeCursor } from "../src/sales/orders";
+import { TEST_EMBEDDER } from "../src/embeddings/test-embedder";
 import { asOwner, callTool, createTestUser, type TestUser } from "./helpers";
 
 // Two companies for the isolation tests, and one case list for every tool.
@@ -14,12 +15,19 @@ export async function addCompany(orgId: string, kind: "ours" | "theirs", inDatab
   const theirs = kind === "theirs";
   // [id of Tea and North Mart, id of Rice and South Mart]
   const [first, second] = theirs ? [2, 1] : [1, 2];
+  const rule = theirs ? "LEAK: returns within 99 days." : "Returns within 14 days.";
+  const tea = theirs ? "LEAK leaves for tea." : "Leaves for tea.";
+  const [ruleEmbedding, teaEmbedding] = (await TEST_EMBEDDER.embed([rule, tea])).map((e) => JSON.stringify(e));
   await inDatabase(async (c) => {
     await c.query("INSERT INTO sales.categories (org_id, category_id, name) VALUES ($1, $2, 'Drinks'), ($1, $3, 'Dry goods')", [orgId, first, second]);
     await c.query(
       `INSERT INTO sales.products (org_id, product_id, category_id, name, list_price) VALUES
          ($1, $2, $2, 'Tea', $4), ($1, $3, $3, 'Rice', $5)`,
       [orgId, first, second, theirs ? 7000 : 3, theirs ? 8000 : 20],
+    );
+    await c.query(
+      "UPDATE sales.products SET description = $2, description_embedding = $3::vector, description_model = $4 WHERE org_id = $1 AND name = 'Tea'",
+      [orgId, tea, teaEmbedding, TEST_EMBEDDER.model],
     );
     await c.query(
       `INSERT INTO sales.customers (org_id, customer_id, name, email, city) VALUES
@@ -46,8 +54,8 @@ export async function addCompany(orgId: string, kind: "ours" | "theirs", inDatab
     await c.query("INSERT INTO sales.policy_documents (org_id, document_id, title) VALUES ($1, 'returns.md', $2)", [orgId, theirs ? "LEAK Returns" : "Returns"]);
     await c.query(
       `INSERT INTO sales.policy_passages (org_id, document_id, line, content, embedding, embedding_model)
-       VALUES ($1, 'returns.md', 3, $2, $3::vector, 'test')`,
-      [orgId, theirs ? "LEAK: returns within 99 days." : "Returns within 14 days.", JSON.stringify([1, ...Array<number>(1023).fill(0)])],
+       VALUES ($1, 'returns.md', 3, $2, $3::vector, $4)`,
+      [orgId, rule, ruleEmbedding, TEST_EMBEDDER.model],
     );
     // The spreadsheet and its 1NF and 2NF steps, from the same orders.
     const lines = `
@@ -87,6 +95,7 @@ export const TOOL_CASES: Record<string, ToolCase[]> = {
   describe_schema: [
     { args: { design: "all" }, found: (o) => Math.min(...o.tables.map((t: { rowsForYourCompany: number }) => t.rowsForYourCompany)) },
   ],
+  find_products: [{ args: { need: "leaves for tea" }, found: (o) => o.products.length }],
   get_company_settings: [{ args: {}, found: (o) => (o.currency === "PKR" && o.salesThreshold === 100 ? 1 : 0) }],
   get_sales_summary: ["month", "product", "customer"].map((groupBy) => ({
     args: { groupBy, limit: 24 },
@@ -100,6 +109,7 @@ export const TOOL_CASES: Record<string, ToolCase[]> = {
     { args: { cursor: encodeCursor({ orderDate: "2026-02-11", orderId: "SO-1002" }, {}) }, found: (o) => o.orders.length },
   ],
   list_my_companies: [{ args: {}, found: (o) => o.companies.length }],
+  search_sales_policy: [{ args: { question: "How many days for returns?" }, found: (o) => o.passages.length }],
   // These write, so they have their own tests: checkCreateOrder below, and
   // settings.test.ts and members.test.ts.
   create_order: [],

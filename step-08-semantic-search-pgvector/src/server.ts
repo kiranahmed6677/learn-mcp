@@ -4,11 +4,13 @@ import { registerCompanySettings } from "./tools/company-settings";
 import { registerCompareDesigns } from "./tools/compare-designs";
 import { registerCreateOrder } from "./tools/create-order";
 import { registerDescribeSchema } from "./tools/describe-schema";
+import { registerFindProducts } from "./tools/find-products";
 import { registerGetSalesSummary } from "./tools/get-sales-summary";
 import { registerListCompanyMembers } from "./tools/list-company-members";
 import { registerListMyCompanies } from "./tools/list-my-companies";
 import { registerListOrders } from "./tools/list-orders";
 import { registerManageMembers } from "./tools/manage-members";
+import { registerSearchSalesPolicy } from "./tools/search-sales-policy";
 
 /**
  * The per-request factory. createMcpHandler calls this once for every request,
@@ -28,6 +30,10 @@ export function createServer(): McpServer {
   registerListOrders(server);
   registerAnswerBusinessQuestion(server);
   registerCompareDesigns(server);
+
+  // Search by meaning: they cite what they found, or say that nothing is close.
+  registerSearchSalesPolicy(server);
+  registerFindProducts(server);
 
   // Writes a new order, in one transaction.
   registerCreateOrder(server);
