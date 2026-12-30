@@ -1,0 +1,72 @@
+# Checks step 09 on every push that changes it: types, tests and the retrieval
+# question set. It uses no secrets: Postgres is a temporary container that only
+# this run can reach, and the embeddings come from the stand-in embedder.
+name: step-09
+
+on:
+  push:
+    paths: ["step-09-generative-ui-mcp-apps/**", ".github/workflows/step-09.yml"]
+  workflow_dispatch: # the "Run workflow" button
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless.
+concurrency:
+  group: step-09-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: step-09-generative-ui-mcp-apps
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        # The same Postgres and pgvector versions as the Neon branches.
+        image: pgvector/pgvector:0.8.7-pg18
+        env:
+          POSTGRES_PASSWORD: only-for-this-run
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: step-09-generative-ui-mcp-apps/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      # The owner has the same rights as Neon's: it may create databases and roles
+      # and skips row-level security, but it isn't a superuser. A superuser may do
+      # everything, so tests that something is forbidden would mean nothing.
+      # Neon lets that owner turn on pgvector; standard Postgres lets only a
+      # superuser. So the superuser adds it to template1, which every new database
+      # is copied from, and migration 0010 finds it already there.
+      # Then the migrations create the weak role, and it gets its own password.
+      - name: Prepare the test database
+        env:
+          PGPASSWORD: only-for-this-run
+          DATABASE_URL: postgresql://step09_owner:only-for-this-run@localhost:5432/step09
+        run: |
+          psql -h localhost -U postgres -d template1 -v ON_ERROR_STOP=1 -c "CREATE EXTENSION vector"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE step09_owner LOGIN PASSWORD 'only-for-this-run' CREATEDB CREATEROLE BYPASSRLS" \
+            -c "GRANT pg_signal_backend TO step09_owner" \
+            -c "CREATE DATABASE step09 OWNER step09_owner"
+          echo "TEST_DATABASE_URL=$DATABASE_URL" > .dev.vars.test
+          node scripts/migrate.ts
+          npm run db:connector-password -- .dev.vars.test
+      - run: npm test
+      # Fails if either number drops below evals/baseline.json.
+      - run: npm run eval:retrieval -- test
