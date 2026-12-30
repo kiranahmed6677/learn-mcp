@@ -1,8 +1,10 @@
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { forTenant } from "../db/client";
 import { requireTenant } from "../tenant/context";
 import { readCurrency } from "../tenant/settings";
+import { WIDGETS } from "../ui/resources";
 import { salesSummarySchema, type SalesSummary } from "../ui/shapes";
 import { QUESTIONS } from "../sales/questions";
 import { databaseError, toolError } from "./errors";
@@ -33,7 +35,8 @@ const inputSchema = z.strictObject({
 });
 
 export function registerGetSalesSummary(server: McpServer): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_sales_summary",
     {
       title: "Get a sales summary",
@@ -42,6 +45,7 @@ export function registerGetSalesSummary(server: McpServer): void {
       inputSchema,
       outputSchema: salesSummarySchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: WIDGETS.salesChart.uri } },
     },
     async ({ groupBy, from, to, limit }, ctx) => {
       const problem = dateRangeProblem(from, to);

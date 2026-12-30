@@ -18,7 +18,7 @@ export const WIDGETS_DIR = path.join(root, "widgets");
 export const OUT_DIR = path.join(root, "dist", "widgets");
 
 /** Every widget: a folder in widgets/ with an index.html. */
-export const WIDGET_NAMES = ["orders-table"] as const;
+export const WIDGET_NAMES = ["orders-table", "sales-chart", "order-form"] as const;
 
 /** Builds one widget and returns its page. */
 async function buildWidget(name: string): Promise<string> {

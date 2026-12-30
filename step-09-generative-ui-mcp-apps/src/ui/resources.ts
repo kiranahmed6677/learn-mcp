@@ -1,6 +1,8 @@
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
+import orderForm from "../../dist/widgets/order-form.html";
 import ordersTable from "../../dist/widgets/orders-table.html";
+import salesChart from "../../dist/widgets/sales-chart.html";
 
 // The widgets' pages. Each is the same for every company and holds no data: a
 // widget gets its data only from the results of tools, which check the company.
@@ -10,6 +12,8 @@ import ordersTable from "../../dist/widgets/orders-table.html";
 
 export const WIDGETS = {
   ordersTable: { uri: "ui://stockroom/orders-table/v1.html", title: "Orders table", html: ordersTable },
+  salesChart: { uri: "ui://stockroom/sales-chart/v1.html", title: "Sales chart", html: salesChart },
+  orderForm: { uri: "ui://stockroom/order-form/v1.html", title: "Order form", html: orderForm },
 } as const;
 
 export function registerWidgets(server: McpServer): void {

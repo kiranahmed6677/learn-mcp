@@ -21,6 +21,7 @@ describe("tool list", () => {
       "list_orders",
       "remove_member",
       "search_sales_policy",
+      "show_order_form",
       "update_company_settings",
     ]);
     // Clients use these hints to decide when to ask the user first.

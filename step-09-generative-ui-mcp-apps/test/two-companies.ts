@@ -110,6 +110,10 @@ export const TOOL_CASES: Record<string, ToolCase[]> = {
   ],
   list_my_companies: [{ args: {}, found: (o) => o.companies.length }],
   search_sales_policy: [{ args: { question: "How many days for returns?" }, found: (o) => o.passages.length }],
+  show_order_form: [
+    { args: {}, found: (o) => Math.min(o.products.length, o.customers.length) },
+    { args: { customer: "south@mart.example", items: [{ product: "Tea", quantity: 2 }] }, found: (o) => Math.min(o.products.length, o.customers.length) },
+  ],
   // These write, so they have their own tests: checkCreateOrder below, and
   // settings.test.ts, members.test.ts and add-policy.test.ts.
   add_policy_document: [],

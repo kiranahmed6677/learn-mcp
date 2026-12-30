@@ -23,7 +23,7 @@ async function show({ page, input, result, onCall, canCallTools = true }: Exampl
   frame.setAttribute("sandbox", "allow-scripts"); // no access to this page
   stage.replaceChildren(frame);
 
-  bridge = new AppBridge(null, { name: "preview", version: "1.0.0" }, canCallTools ? { serverTools: {} } : {}, { hostContext: { theme: theme() } });
+  bridge = new AppBridge(null, { name: "preview", version: "1.0.0" }, canCallTools ? { serverTools: {}, updateModelContext: { text: {} } } : {}, { hostContext: { theme: theme() } });
   const connected = bridge;
   connected.oninitialized = async () => {
     await connected.sendToolInput({ arguments: input });
@@ -36,6 +36,10 @@ async function show({ page, input, result, onCall, canCallTools = true }: Exampl
     log.textContent += `tool ${params.name} ${JSON.stringify(params.arguments)}\n`;
     await new Promise((done) => setTimeout(done, 600)); // long enough to see the waiting view
     return onCall?.(params.arguments ?? {}) ?? { isError: true, content: [{ type: "text", text: "The preview has no answer for this call." }] };
+  };
+  connected.onupdatemodelcontext = async ({ content }) => {
+    log.textContent += `told the model ${JSON.stringify(content)}\n`;
+    return {};
   };
   await connected.connect(new PostMessageTransport(frame.contentWindow!, frame.contentWindow!));
   // Only now, so the widget's first message isn't missed.

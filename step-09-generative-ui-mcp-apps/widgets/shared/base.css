@@ -54,3 +54,47 @@ button[aria-disabled="true"] {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.scroll {
+  overflow-x: auto; /* on a phone, only the table moves sideways */
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 400;
+}
+
+thead th {
+  color: var(--text-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+tbody th {
+  white-space: nowrap;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+}

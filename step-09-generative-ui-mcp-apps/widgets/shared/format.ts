@@ -23,3 +23,19 @@ export function day(isoDate: string, locale?: string): string {
 export function withCurrency(label: string, currency: string | null): string {
   return currency ? `${label} (${currency})` : label;
 }
+
+/** 1250000 as "1.3M", for an axis or a label where the exact amount doesn't fit. */
+export function compact(amount: number, locale?: string): string {
+  return amount.toLocaleString(locale, amount < 10_000 ? { maximumFractionDigits: 1 } : { notation: "compact", maximumFractionDigits: 1 });
+}
+
+/** "2026-03" as "March 2026", or short as "Mar 26". */
+export function monthName(month: string, locale?: string, short = false): string {
+  const style = short ? ({ month: "short", year: "2-digit" } as const) : ({ month: "long", year: "numeric" } as const);
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale, { ...style, timeZone: "UTC" });
+}
+
+/** Today where the user is, as 2026-03-01. */
+export function today(now = new Date()): string {
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+}

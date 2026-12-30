@@ -1,0 +1,78 @@
+.field {
+  flex: 1 1 200px;
+  margin-bottom: 8px;
+}
+
+label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--text-danger);
+}
+
+.field .message {
+  min-height: 18px;
+  font-size: 12px;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: flex-start;
+}
+
+.item .field:nth-child(2) {
+  flex: 0 1 100px;
+}
+
+.item button {
+  margin-top: 22px; /* level with the inputs, below their labels */
+}
+
+input[type="date"] {
+  max-width: 200px;
+}
+
+.add {
+  margin-bottom: 14px;
+}
+
+.buttons {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.main {
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+.product {
+  white-space: normal;
+}
+
+tfoot th,
+tfoot td {
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+h1:focus {
+  outline: none; /* it gets the focus only so that it is read out */
+}

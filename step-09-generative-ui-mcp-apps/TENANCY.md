@@ -66,7 +66,8 @@ Rules for the router:
 | Tool | Data | Now | Plan |
 | --- | --- | --- | --- |
 | `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` asks the router for the database, then sets the company for one transaction. `get_sales_summary` and `list_orders` also return the company's own currency, read as `get_company_settings` does | No change |
-| `create_order` | Sales rows in Neon, writes | `forTenant` with `write: true`, through the router. Members may create orders | No change |
+| `show_order_form` | Product names and prices, and customer names, in Neon, read only | `forTenant`, as above. Up to 100 of each. A customer's email is given only when two customers of the company share a name | No change |
+| `create_order` | Sales rows in Neon, writes | `forTenant` with `write: true`, through the router. Members may create orders. The order form saves with this same tool, so it gets the same checks | No change |
 | `search_sales_policy`, `find_products` | Policy rules, product descriptions and their embeddings in Neon, read only | The question becomes an embedding first. Then `forTenant` searches the company's own rows: the query filters on `org_id`, and RLS filters again. Below the threshold they return nothing | No change |
 | `add_policy_document` | Policy documents and passages in Neon, writes | Admin only, checked before any AI is used. `forTenant` with `write: true` replaces the company's own document in one transaction | No change |
 | `list_company_members` | Names and emails in D1 | Company and role from the tenant context, admin only. D1 has no RLS, so the `WHERE` is the only guard, and it has its own test | No change |

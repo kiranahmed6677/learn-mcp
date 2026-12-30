@@ -12,6 +12,7 @@ import { registerListMyCompanies } from "./tools/list-my-companies";
 import { registerListOrders } from "./tools/list-orders";
 import { registerManageMembers } from "./tools/manage-members";
 import { registerSearchSalesPolicy } from "./tools/search-sales-policy";
+import { registerShowOrderForm } from "./tools/show-order-form";
 import { registerWidgets } from "./ui/resources";
 
 /**
@@ -39,7 +40,8 @@ export function createServer(): McpServer {
   // Admin-only: adds or replaces a document, with its embeddings, in one transaction.
   registerAddPolicyDocument(server);
 
-  // Writes a new order, in one transaction.
+  // The form only opens; saving is a call to create_order, which writes in one transaction.
+  registerShowOrderForm(server);
   registerCreateOrder(server);
 
   // The user's companies, and this company's settings. Changing them is admin-only.

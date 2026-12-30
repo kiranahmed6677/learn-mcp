@@ -53,7 +53,11 @@ describe("tools with a widget", () => {
 
   it("name their page, and only pages that exist", async () => {
     const linked = (await listTools(user.token)).filter((t) => t._meta?.ui?.resourceUri);
-    expect(Object.fromEntries(linked.map((t) => [t.name, t._meta!.ui!.resourceUri]))).toEqual({ list_orders: WIDGETS.ordersTable.uri });
+    expect(Object.fromEntries(linked.map((t) => [t.name, t._meta!.ui!.resourceUri]))).toEqual({
+      get_sales_summary: WIDGETS.salesChart.uri,
+      list_orders: WIDGETS.ordersTable.uri,
+      show_order_form: WIDGETS.orderForm.uri,
+    });
   });
 
   it("return exactly the shape the widget reads, and still a text answer", async () => {
