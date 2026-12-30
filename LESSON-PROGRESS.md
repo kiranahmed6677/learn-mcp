@@ -3,9 +3,9 @@
 A bookmark for the teacher. It isn't graded and doesn't replace `NOTES.md`.
 
 - **Step:** 09, Generative UI with MCP Apps (`step-09-generative-ui-mcp-apps`)
-- **Finished:** the copy of step 08, Part 1 (widget build), Part 2 (orders table on `list_orders`), Part 3 (sales chart, order form and `show_order_form`), Part 4 (tool descriptions and `evals/screen-choice.json`, waiting for review and commit)
-- **Next task:** Part 5, deploy and test in Claude and ChatGPT with the 12 questions. Ask before each remote step
-- **After that:** the "Talk it through with your teacher" conversation, `NOTES.md`, screenshots and the tag
-- **Not deployed yet:** step 09 has no remote D1 tables and no `BETTER_AUTH_SECRET`
+- **Finished:** the copy of step 08, Parts 1 to 4 (widget build, orders table, sales chart, order form, tool descriptions)
+- **Next task:** finish the app checks: chart and form in ChatGPT, Next, and one saved order in each app. In Claude the table, chart, form and returns answer work; in ChatGPT the table and returns answer do. `NOTES.md` is written, except route, hours, practice and reflection
+- **After that:** the "Talk it through with your teacher" conversation, the reflection, the commit and the tag
+- **Deployed on 2026-12-30:** the server is live and `/mcp` refuses calls without a token. Both companies are set up, with sample data, policies and embeddings
 - **Uses** `wrangler` and `wrangler.jsonc`, by the learner's choice
 - **Check again later:** why the order form opens with its own tool and not with `create_order`
