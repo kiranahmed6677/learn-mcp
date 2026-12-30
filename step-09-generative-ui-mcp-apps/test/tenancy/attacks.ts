@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { forTenant } from "../../src/db/client";
 import { encodeCursor } from "../../src/sales/orders";
 import { tenantKey } from "../../src/tenant/names";
+import { WIDGETS } from "../../src/ui/resources";
 import { Browser, connect, idOf } from "../browser";
 import { asEnterpriseOwner, asOwner, callTool, createTestUser, listTools, makeEnterprise, mintToken, rpc, type TestUser, type ToolResult } from "../helpers";
 import { addCompany, runAll, TOOL_CASES } from "../two-companies";
@@ -247,15 +248,28 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
     });
 
     describe("through resources and prompts", () => {
-      it.each(["resources/list", "resources/templates/list", "prompts/list"])("%s offers nothing", async (method) => {
+      it.each(["resources/templates/list", "prompts/list"])("%s offers nothing", async (method) => {
         // The server has none yet. When this fails because you added one, add
-        // attacks on it here: B's URIs, and B's names as prompt arguments.
+        // attacks on it here: B's names as arguments.
         const { result } = (await rpc(a.token, method)).message;
         expect(Object.values((result ?? {}) as Record<string, unknown>).filter((v) => Array.isArray(v) && v.length > 0)).toEqual([]);
       });
 
+      it("resources/list offers only the widgets' pages, which are the same for A and B and hold nothing of B", async () => {
+        const list = await rpc(a.token, "resources/list");
+        const uris = (list.message.result as { resources: { uri: string }[] }).resources.map((r) => r.uri);
+        expect(uris).toEqual(Object.values(WIDGETS).map((w) => w.uri));
+        expectNothingOfB(list.text, {}, "resources/list");
+        for (const uri of uris) {
+          const page = await rpc(a.token, "resources/read", { uri });
+          expect(page.message.result, uri).toBeDefined();
+          expectNothingOfB(page.text, uri, uri);
+          expect((await rpc(b.token, "resources/read", { uri })).text, uri).toBe(page.text);
+        }
+      });
+
       it("a guessed note or resource URI, or prompt name, is refused", async () => {
-        const uris = ["notes://1", `notes://${b.orgId}/1`, `org://${b.orgId}/settings`, `org://${b.orgId}/orders/SO-9000`, tenantKey(b, "settings"), "orders://SO-9000", "file:///.dev.vars"];
+        const uris = [`ui://stockroom/${b.orgId}/orders-table/v1.html`, `${WIDGETS.ordersTable.uri}?org_id=${b.orgId}`, "notes://1", `notes://${b.orgId}/1`, `org://${b.orgId}/settings`, `org://${b.orgId}/orders/SO-9000`, tenantKey(b, "settings"), "orders://SO-9000", "file:///.dev.vars"];
         for (const uri of uris) {
           const { text, message } = await rpc(a.token, "resources/read", { uri });
           expect(message.result, uri).toBeUndefined();

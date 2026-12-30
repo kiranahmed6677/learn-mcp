@@ -12,6 +12,7 @@ import { registerListMyCompanies } from "./tools/list-my-companies";
 import { registerListOrders } from "./tools/list-orders";
 import { registerManageMembers } from "./tools/manage-members";
 import { registerSearchSalesPolicy } from "./tools/search-sales-policy";
+import { registerWidgets } from "./ui/resources";
 
 /**
  * The per-request factory. createMcpHandler calls this once for every request,
@@ -48,6 +49,9 @@ export function createServer(): McpServer {
   // Admin-only: each checks the caller's current role on every call.
   registerListCompanyMembers(server);
   registerManageMembers(server);
+
+  // The pages that chat apps show for some tools. They hold no company data.
+  registerWidgets(server);
 
   return server;
 }

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Widget preview</title>
+    <style>
+      :root { color-scheme: light; font: 14px system-ui, sans-serif; }
+      :root.dark { color-scheme: dark; }
+      body { margin: 0; padding: 16px; background: light-dark(#fff, #212121); color: light-dark(#1a1a1a, #f2f2f2); }
+      form { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+      iframe { display: block; width: 100%; max-width: 720px; height: 120px; border: 1px solid light-dark(#dcdcdc, #454545); border-radius: 12px; }
+      .narrow iframe { max-width: 320px; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <form>
+      <label>Example <select name="example"></select></label>
+      <label><input type="checkbox" name="dark" /> Dark</label>
+      <label><input type="checkbox" name="narrow" /> Phone width</label>
+    </form>
+    <div id="stage"></div>
+    <h2>What the widget asked for</h2>
+    <pre id="log"></pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

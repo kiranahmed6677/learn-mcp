@@ -1,0 +1,30 @@
+/* The chat app sends its own colours and fonts as these variables. The second
+   value is ours, for an app that doesn't send them. */
+:root {
+  color-scheme: light dark;
+  --text: var(--color-text-primary, light-dark(#1a1a1a, #f2f2f2));
+  --text-soft: var(--color-text-secondary, light-dark(#5c5c5c, #b0b0b0));
+  --text-danger: var(--color-text-danger, light-dark(#a3211a, #ff9d94));
+  --line: var(--color-border-primary, light-dark(#dcdcdc, #454545));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 12px;
+  background: transparent; /* the chat's own background shows through */
+  color: var(--text);
+  font: 14px/1.45 var(--font-sans, system-ui, sans-serif);
+}
+
+.message {
+  margin: 0;
+  color: var(--text-soft);
+}
+
+.message.error {
+  color: var(--text-danger);
+}
