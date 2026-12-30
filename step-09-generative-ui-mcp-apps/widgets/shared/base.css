@@ -28,3 +28,29 @@ body {
 .message.error {
   color: var(--text-danger);
 }
+
+button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:not([aria-disabled="true"]) {
+  border-color: currentColor;
+}
+
+button[aria-disabled="true"] {
+  color: var(--text-soft);
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

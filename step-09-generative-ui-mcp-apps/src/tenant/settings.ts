@@ -53,6 +53,20 @@ export async function readSettings(ctx: ServerContext): Promise<CompanySettings>
   return settings;
 }
 
+/**
+ * The company's currency, to label amounts in another tool's answer. A label
+ * isn't worth failing for: if the settings can't be read, it is null (unknown).
+ */
+export async function readCurrency(ctx: ServerContext): Promise<string | null> {
+  try {
+    return (await readSettings(ctx)).currency;
+  } catch (error) {
+    const { orgId, requestId } = requireTenant(ctx);
+    console.error({ orgId, requestId, settings: "currency", error: errorCode(error) });
+    return null;
+  }
+}
+
 /** Changes only the settings given. The caller must have checked that the user is an admin. */
 export async function saveSettings(ctx: ServerContext, changes: Partial<CompanySettings>): Promise<CompanySettings> {
   const tenant = requireTenant(ctx);

@@ -120,7 +120,7 @@ export function callTool(token: string, name: string, args: Record<string, unkno
 }
 
 /** The tools the server offers a signed-in user. */
-export async function listTools(token: string): Promise<{ name: string; annotations?: Record<string, boolean>; inputSchema?: unknown }[]> {
+export async function listTools(token: string): Promise<{ name: string; annotations?: Record<string, boolean>; inputSchema?: unknown; _meta?: { ui?: { resourceUri?: string } } }[]> {
   return (await request<{ tools: { name: string }[] }>(token, "tools/list", {})).tools;
 }
 

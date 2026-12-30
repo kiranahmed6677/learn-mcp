@@ -1,7 +1,11 @@
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { forTenant } from "../db/client";
 import { requireTenant } from "../tenant/context";
+import { readCurrency } from "../tenant/settings";
+import { WIDGETS } from "../ui/resources";
+import { ordersPageSchema, type Order } from "../ui/shapes";
 import { COUNT_ORDERS_SQL, decodeCursor, encodeCursor, filterParams, LIST_ORDERS_SQL } from "../sales/orders";
 import { databaseError, toolError } from "./errors";
 import { markdownTable } from "./format";
@@ -32,29 +36,19 @@ const inputSchema = z.strictObject({
     .describe("To get the next page: the nextCursor of the previous result, unchanged, with the same filters. Leave it out for the first page."),
 });
 
-const orderSchema = z.object({
-  orderId: z.string(),
-  orderDate: z.string(),
-  customer: z.string(),
-  lines: z.number().int().describe("How many products the order has."),
-  total: z.number().describe("The whole order's value at the prices paid, in the company's currency."),
-});
-const outputSchema = z.object({
-  orders: z.array(orderSchema).describe("One page of orders, newest first."),
-  matchingOrders: z.number().int().describe("How many orders match the filters, over all pages."),
-  nextCursor: z.string().nullable().describe("Pass this as cursor to get the next page. Null on the last page."),
-});
-
 export function registerListOrders(server: McpServer): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     "list_orders",
     {
       title: "List orders",
       description:
         "List the company's single orders, newest first, one page at a time, optionally for a date range, a customer or a product. Use this when the user wants to see, find or go through particular orders. The result says how many orders match in total. For totals, trends or rankings, don't page through orders and add them up: use get_sales_summary or answer_business_question. Covers only the signed-in user's company.",
       inputSchema,
-      outputSchema,
+      outputSchema: ordersPageSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      // The page that shows this result. An app without screens ignores it and uses the text.
+      _meta: { ui: { resourceUri: WIDGETS.ordersTable.uri } },
     },
     async ({ limit, cursor, ...filters }, ctx) => {
       const problem = dateRangeProblem(filters.from, filters.to);
@@ -69,13 +63,14 @@ export function registerListOrders(server: McpServer): void {
         );
       }
 
-      let rows: z.infer<typeof orderSchema>[], matchingOrders: number;
+      let rows: Order[], matchingOrders: number;
+      const currency = readCurrency(ctx); // at the same time as the orders; it never throws
       try {
         ({ rows, matchingOrders } = await forTenant(ctx, async (c, orgId) => {
           const params = filterParams(orgId, filters);
           const count = await c.query<{ n: number }>(COUNT_ORDERS_SQL, params);
           // One row more than the page, to know whether there is a next page.
-          const page = await c.query<z.infer<typeof orderSchema>>(LIST_ORDERS_SQL, [
+          const page = await c.query<Order>(LIST_ORDERS_SQL, [
             ...params,
             after?.date ?? null,
             after?.id ?? null,
@@ -99,7 +94,7 @@ export function registerListOrders(server: McpServer): void {
               markdownTable(orders, limit),
               nextCursor ? `There are more. For the next page, call list_orders with the same filters and cursor: ${nextCursor}` : "This is the last page.",
             ].join("\n\n");
-      return { content: [{ type: "text", text }], structuredContent: { orders, matchingOrders, nextCursor } };
+      return { content: [{ type: "text", text }], structuredContent: { orders, matchingOrders, nextCursor, currency: await currency } };
     },
   );
 }

@@ -18,10 +18,10 @@ export default defineConfig({
       // check the company filter in the queries themselves (test/queries/).
       workerProject("queries", { include: ["test/queries/**/*.test.ts"] }, () => ({ HYPERDRIVE: ownerDatabaseUrl(), HYPERDRIVE_ENTERPRISE: enterpriseOwnerDatabaseUrl() })),
       {
-        // The migration runner is a Node script, so its tests run in Node.
+        // The scripts run in Node, and so do the widgets' small functions.
         test: {
           name: "node",
-          include: ["scripts/**/*.test.ts"],
+          include: ["scripts/**/*.test.ts", "widgets/**/*.test.ts"],
           environment: "node",
           testTimeout: 30_000,
         },

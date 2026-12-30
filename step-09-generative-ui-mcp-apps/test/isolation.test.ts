@@ -42,7 +42,7 @@ describe("tenant isolation: the sales tools", () => {
     }
 
     const orders = await callTool(token, "list_orders", {});
-    expect(orders.structuredContent).toEqual({ orders: [], matchingOrders: 0, nextCursor: null });
+    expect(orders.structuredContent).toEqual({ orders: [], matchingOrders: 0, nextCursor: null, currency: null });
     for (const groupBy of ["month", "product", "customer"]) {
       const summary = await callTool(token, "get_sales_summary", { groupBy });
       expect(summary.structuredContent, groupBy).toMatchObject({ totals: { orders: 0, revenue: 0, averageOrderValue: 0 }, rows: [] });
@@ -81,6 +81,7 @@ describe("tenant isolation: the sales tools", () => {
       orders: [{ orderId: "SO-1001", orderDate: "2026-03-14", customer: "Secret Customer", lines: 1, total: 99999 }],
       matchingOrders: 1,
       nextCursor: null,
+      currency: null,
     });
     for (const filter of [{ customer: "secret" }, { product: "secret" }]) {
       const found = await callTool(demoUser.token, "list_orders", filter);

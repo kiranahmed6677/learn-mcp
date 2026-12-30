@@ -2,9 +2,11 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { forTenant } from "../db/client";
 import { requireTenant } from "../tenant/context";
+import { readCurrency } from "../tenant/settings";
+import { salesSummarySchema, type SalesSummary } from "../ui/shapes";
 import { QUESTIONS } from "../sales/questions";
 import { databaseError, toolError } from "./errors";
-import { cellSchema, markdownTable, type Row } from "./format";
+import { markdownTable, type Row } from "./format";
 import { dateRangeLabel, dateRangeProblem, fromDate, toDate } from "./inputs";
 
 const MAX_ROWS = 24;
@@ -30,15 +32,6 @@ const inputSchema = z.strictObject({
     .describe(`Rows in the breakdown, up to ${MAX_ROWS}: the latest months, or the products or customers with the highest revenue. Defaults to 12. The totals always cover everything.`),
 });
 
-const totalsSchema = z.object({ orders: z.number().int(), revenue: z.number(), averageOrderValue: z.number() });
-const outputSchema = z.object({
-  groupBy: z.enum(["month", "product", "customer"]),
-  period: z.object({ from: z.string().nullable(), to: z.string().nullable() }),
-  totals: totalsSchema.describe("The whole period, including rows left out below. Money is in the company's currency."),
-  rows: z.array(z.record(z.string(), cellSchema)).describe("One object per month, product or customer."),
-  moreRows: z.boolean().describe("True when the breakdown was cut off at the limit."),
-});
-
 export function registerGetSalesSummary(server: McpServer): void {
   server.registerTool(
     "get_sales_summary",
@@ -47,7 +40,7 @@ export function registerGetSalesSummary(server: McpServer): void {
       description:
         "Get the company's total orders, revenue and average order value for a period, together with a breakdown by month, product or customer. Use this first when the user asks for an overview, a report or 'how are sales'. For anything else, such as categories, cities, weekdays, slow products, inactive customers or the largest orders, use answer_business_question; to see single orders, use list_orders. Covers only the signed-in user's company.",
       inputSchema,
-      outputSchema,
+      outputSchema: salesSummarySchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ groupBy, from, to, limit }, ctx) => {
@@ -55,7 +48,8 @@ export function registerGetSalesSummary(server: McpServer): void {
       if (problem) return toolError(problem);
 
       const { question, order } = BREAKDOWNS[groupBy];
-      let totals: z.infer<typeof totalsSchema>, all: Row[];
+      let totals: SalesSummary["totals"], all: Row[];
+      const currency = readCurrency(ctx); // at the same time as the totals; it never throws
       try {
         ({ totals, all } = await forTenant(ctx, async (c, orgId) => {
           const params: unknown[] = [orgId, from ?? null, to ?? null];
@@ -88,7 +82,7 @@ export function registerGetSalesSummary(server: McpServer): void {
             ].join("\n\n");
       return {
         content: [{ type: "text", text }],
-        structuredContent: { groupBy, period: { from: from ?? null, to: to ?? null }, totals, rows, moreRows },
+        structuredContent: { groupBy, period: { from: from ?? null, to: to ?? null }, totals, rows, moreRows, currency: await currency },
       };
     },
   );

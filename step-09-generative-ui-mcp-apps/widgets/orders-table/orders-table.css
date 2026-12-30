@@ -1,0 +1,69 @@
+.scroll {
+  overflow-x: auto; /* on a phone, only the table moves sideways */
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 400;
+}
+
+thead th {
+  color: var(--text-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+tbody th,
+.date {
+  white-space: nowrap;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.narrow {
+  display: none;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: block;
+  }
+
+  th,
+  td {
+    padding: 7px 6px;
+    vertical-align: top;
+  }
+}

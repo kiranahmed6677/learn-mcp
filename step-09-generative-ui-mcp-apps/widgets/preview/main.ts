@@ -15,7 +15,7 @@ const theme = () => (checked("dark") ? "dark" : "light") as "dark" | "light";
 
 let bridge: AppBridge | null = null;
 
-async function show({ page, input, result }: Example): Promise<void> {
+async function show({ page, input, result, onCall, canCallTools = true }: Example): Promise<void> {
   await bridge?.close();
   log.textContent = "";
   const frame = document.createElement("iframe");
@@ -23,7 +23,7 @@ async function show({ page, input, result }: Example): Promise<void> {
   frame.setAttribute("sandbox", "allow-scripts"); // no access to this page
   stage.replaceChildren(frame);
 
-  bridge = new AppBridge(null, { name: "preview", version: "1.0.0" }, { serverTools: {}, updateModelContext: { text: {} } }, { hostContext: { theme: theme() } });
+  bridge = new AppBridge(null, { name: "preview", version: "1.0.0" }, canCallTools ? { serverTools: {} } : {}, { hostContext: { theme: theme() } });
   const connected = bridge;
   connected.oninitialized = async () => {
     await connected.sendToolInput({ arguments: input });
@@ -34,7 +34,8 @@ async function show({ page, input, result }: Example): Promise<void> {
   };
   connected.oncalltool = async (params) => {
     log.textContent += `tool ${params.name} ${JSON.stringify(params.arguments)}\n`;
-    return { isError: true, content: [{ type: "text", text: "The preview has no answer for this call." }] };
+    await new Promise((done) => setTimeout(done, 600)); // long enough to see the waiting view
+    return onCall?.(params.arguments ?? {}) ?? { isError: true, content: [{ type: "text", text: "The preview has no answer for this call." }] };
   };
   await connected.connect(new PostMessageTransport(frame.contentWindow!, frame.contentWindow!));
   // Only now, so the widget's first message isn't missed.

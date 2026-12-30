@@ -59,13 +59,13 @@ Rules for the router:
 
 ## 4. Every place that touches company data
 
-**Now** is the code of step 09, copied from step 08, with search by meaning. **Plan** is what a later change must keep to. Every tool refuses an input it doesn't know, such as `org_id`.
+**Now** is the code of step 09: step 08 with widgets. **Plan** is what a later change must keep to. Every tool refuses an input it doesn't know, such as `org_id`.
 
 ### Tools
 
 | Tool | Data | Now | Plan |
 | --- | --- | --- | --- |
-| `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` asks the router for the database, then sets the company for one transaction | No change |
+| `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` asks the router for the database, then sets the company for one transaction. `get_sales_summary` and `list_orders` also return the company's own currency, read as `get_company_settings` does | No change |
 | `create_order` | Sales rows in Neon, writes | `forTenant` with `write: true`, through the router. Members may create orders | No change |
 | `search_sales_policy`, `find_products` | Policy rules, product descriptions and their embeddings in Neon, read only | The question becomes an embedding first. Then `forTenant` searches the company's own rows: the query filters on `org_id`, and RLS filters again. Below the threshold they return nothing | No change |
 | `add_policy_document` | Policy documents and passages in Neon, writes | Admin only, checked before any AI is used. `forTenant` with `write: true` replaces the company's own document in one transaction | No change |
@@ -76,7 +76,13 @@ Rules for the router:
 
 ### Resources and prompts
 
-The server has **none** today, and the cross-tenant tests fail when one is added without attacks on it. Any added later gets the same tenant context with `requireTenant(ctx)` (a test proves it), and may not take a company from its URI or arguments. An answer that depends on the caller is marked `cacheScope: "private"`.
+The server has no prompts. Its only resources are the widget pages, such as `ui://stockroom/orders-table/v1.html`:
+
+- A page is an empty frame. It holds no company's data, and every company gets the same bytes.
+- The data comes from the tool result. When a widget needs more, it calls the tool again through the chat app, with the user's own token. So the company, membership and role are checked again on every click.
+- A widget has no company to send, and a tool refuses one if it is added.
+
+The cross-tenant tests fail when any other resource or prompt is added without attacks on it. Any added later gets the same tenant context with `requireTenant(ctx)` (a test proves it), and may not take a company from its URI or arguments. An answer that depends on the caller is marked `cacheScope: "private"`.
 
 ### Storage and caches
 
