@@ -38,7 +38,7 @@ export function registerAnswerBusinessQuestion(server: McpServer): void {
     {
       title: "Answer a business question",
       description:
-        "Answer a question about the user's company's sales from its Stockroom database: revenue by month, average order value, best and slowest products, revenue by category or city, top and inactive customers, largest orders, or sales by weekday. Use this whenever the user asks how sales, products or customers are doing, optionally for a date range. Pick the question that fits; the tool runs a fixed, reviewed query and never takes SQL. For an overview with totals, use get_sales_summary; to see single orders, use list_orders. Results cover only the signed-in user's company.",
+        "Answer one specific question about the user's company's sales, as text: slowest products, revenue by category or city, inactive customers, largest orders, sales by weekday, or average order value. Use this for those questions, optionally for a date range. For an overview, a trend by month, or the top products or customers, use get_sales_summary, which draws a chart. To see single orders, use list_orders. Pick the question that fits; the tool runs a fixed, reviewed query and never takes SQL. Results cover only the signed-in user's company.",
       inputSchema,
       outputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },

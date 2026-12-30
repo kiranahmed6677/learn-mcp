@@ -43,7 +43,7 @@ export function registerListOrders(server: McpServer): void {
     {
       title: "List orders",
       description:
-        "List the company's single orders, newest first, one page at a time, optionally for a date range, a customer or a product. Use this when the user wants to see, find or go through particular orders. The result says how many orders match in total. For totals, trends or rankings, don't page through orders and add them up: use get_sales_summary or answer_business_question. Covers only the signed-in user's company.",
+        "Show single orders in a table, newest first, that the user can page through. Use this when the user wants to see, find or go through particular orders, optionally for a date range, a customer or a product. The result says how many orders match in total. To compare months, products or customers, use get_sales_summary, which draws a chart: never page through orders and add them up. If the app shows the table, don't repeat its rows: say in a sentence what stands out. Covers only the signed-in user's company.",
       inputSchema,
       outputSchema: ordersPageSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },

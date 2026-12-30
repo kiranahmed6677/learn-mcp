@@ -22,7 +22,7 @@ const BREAKDOWNS = {
 } as const;
 
 const inputSchema = z.strictObject({
-  groupBy: z.enum(["month", "product", "customer"]).describe("How to break the totals down."),
+  groupBy: z.enum(["month", "product", "customer"]).describe("What to compare in the chart: month for a trend over time, product or customer for a ranking."),
   from: fromDate,
   to: toDate,
   limit: z
@@ -41,7 +41,7 @@ export function registerGetSalesSummary(server: McpServer): void {
     {
       title: "Get a sales summary",
       description:
-        "Get the company's total orders, revenue and average order value for a period, together with a breakdown by month, product or customer. Use this first when the user asks for an overview, a report or 'how are sales'. For anything else, such as categories, cities, weekdays, slow products, inactive customers or the largest orders, use answer_business_question; to see single orders, use list_orders. Covers only the signed-in user's company.",
+        "Show the company's sales as a chart, by month, product or customer, with total orders, revenue and average order value. Use this first when the user asks how sales are going, for an overview or a report, for a trend or the best and worst months, or which products or customers bring in the most. For categories, cities, weekdays, slow products, inactive customers or the largest orders, use answer_business_question. To see single orders, use list_orders. If the app shows the chart, don't repeat its numbers: say in a sentence what stands out. Covers only the signed-in user's company.",
       inputSchema,
       outputSchema: salesSummarySchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },

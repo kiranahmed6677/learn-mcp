@@ -12,7 +12,7 @@ export function registerCreateOrder(server: McpServer): void {
     {
       title: "Create an order",
       description:
-        "Record a new sales order for an existing customer, at today's catalog prices. This writes to the company's real sales data, so first show the user the customer, products, quantities and date, and call it only after they agree. Call it once per order: every call creates another order. If it fails without a clear reason, check list_orders before trying again. It can't add customers or products, change prices, or edit an existing order. Works only in the signed-in user's company.",
+        "Save a new sales order for an existing customer directly, without a form, at today's catalog prices. When the user wants to enter an order, use show_order_form instead; use this only when the user says they see no form, or asks you to save it without one. Never call it for an order that is in an open form, or it is recorded twice. This writes to the company's real sales data, so first show the user the customer, products, quantities and date, and call it only after they agree. Call it once per order: every call creates another order. If it fails without a clear reason, check list_orders before trying again. It can't add customers or products, change prices, or edit an existing order. Works only in the signed-in user's company.",
       inputSchema: newOrderSchema,
       outputSchema: createdOrderSchema,
       // It adds a row and changes nothing that exists, so it isn't destructive.
