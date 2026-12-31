@@ -1,0 +1,100 @@
+/* The chat app sends its own colours and fonts as these variables. The second
+   value is ours, for an app that doesn't send them. */
+:root {
+  color-scheme: light dark;
+  --text: var(--color-text-primary, light-dark(#1a1a1a, #f2f2f2));
+  --text-soft: var(--color-text-secondary, light-dark(#5c5c5c, #b0b0b0));
+  --text-danger: var(--color-text-danger, light-dark(#a3211a, #ff9d94));
+  --line: var(--color-border-primary, light-dark(#dcdcdc, #454545));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 12px;
+  background: transparent; /* the chat's own background shows through */
+  color: var(--text);
+  font: 14px/1.45 var(--font-sans, system-ui, sans-serif);
+}
+
+.message {
+  margin: 0;
+  color: var(--text-soft);
+}
+
+.message.error {
+  color: var(--text-danger);
+}
+
+button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:not([aria-disabled="true"]) {
+  border-color: currentColor;
+}
+
+button[aria-disabled="true"] {
+  color: var(--text-soft);
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.scroll {
+  overflow-x: auto; /* on a phone, only the table moves sideways */
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 400;
+}
+
+thead th {
+  color: var(--text-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+tbody th {
+  white-space: nowrap;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+}

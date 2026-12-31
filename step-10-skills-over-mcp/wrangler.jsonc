@@ -1,0 +1,66 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while graded.
+  "name": "learn-mcp-step-10",
+  "main": "src/index.ts",
+  // The MCP SDK imports "zod/v4" while Better Auth and our code import "zod".
+  // Bundled as two entry points, Zod's internals load twice and z.lazy() breaks
+  // at startup ("ZodLazy is not a constructor"). One alias makes them one module.
+  "alias": {
+    "zod/v4": "zod"
+  },
+  // The newest date the pinned Wrangler can run locally (this step was created on
+  // 2026-12-31, UTC). No nodejs_compat flag: Node.js compatibility is on by
+  // default for compatibility dates from 2026-08-04.
+  "compatibility_date": "2026-12-21",
+  // Gives the Worker a public https://learn-mcp-step-10.<subdomain>.workers.dev URL.
+  "workers_dev": true,
+  // No per-upload preview addresses: only the deployed version is reachable.
+  "preview_urls": false,
+  // Cloudflare D1, used only for auth data (users, sessions, companies, OAuth clients).
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-10-auth",
+      "database_id": "3cd60c86-a770-450a-9357-e39c014b1737",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Cloudflare Hyperdrive: pooled connections to the step-10 Neon branch, as the
+  // stockroom_connector role, with query caching off. Its cache doesn't see which
+  // company a transaction is for, so it could hand one company another's rows.
+  // Local work and tests do not use the ids.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "8b317bf9e1de4472a0ac0653639e50f4"
+    },
+    {
+      // The enterprise company's own database (Neon project learn-mcp-enterprise).
+      // Same role and no caching. Only src/tenant/router.ts uses it.
+      "binding": "HYPERDRIVE_ENTERPRISE",
+      "id": "a7b0e8c1384b4caa82c23d92c0444730"
+    }
+  ],
+  // Workers KV: copies of each company's settings. Every key starts with the
+  // company (src/tenant/names.ts). Neon holds the truth.
+  "kv_namespaces": [
+    {
+      "binding": "TENANT_CACHE",
+      "id": "3feabe4baea44c988f9b6a12d59fe6c9"
+    }
+  ],
+  // Workers AI: turns text into embeddings (src/embeddings/embed.ts). It has no
+  // local version, so `npm run dev` calls the real one and uses the free allowance.
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  },
+  "observability": {
+    "enabled": true
+  },
+  // Where Better Auth runs once deployed. .dev.vars overrides it locally.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-10.kiranahmed-dev.workers.dev"
+  }
+}

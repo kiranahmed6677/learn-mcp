@@ -1,0 +1,34 @@
+.date {
+  white-space: nowrap;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.narrow {
+  display: none;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: block;
+  }
+
+  th,
+  td {
+    padding: 7px 6px;
+    vertical-align: top;
+  }
+}

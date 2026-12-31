@@ -1,0 +1,4 @@
+# Keep LF line endings in SQL files on every computer. The migration runner
+# saves a checksum of each file, so a changed line ending looks like an edited
+# migration and is refused.
+*.sql text eol=lf

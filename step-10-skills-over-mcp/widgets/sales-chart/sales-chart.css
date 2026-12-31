@@ -1,0 +1,113 @@
+:root {
+  /* Checked for contrast on light and dark. One series, so one colour. */
+  --series: light-dark(#257de0, #338ced);
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0 0 16px;
+}
+
+.totals dt {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.totals dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.plot svg {
+  display: block;
+}
+
+.plot text {
+  fill: var(--text-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot text.value {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.grid {
+  stroke: var(--line);
+}
+
+.hit {
+  fill: transparent;
+}
+
+.bar {
+  fill: var(--series);
+  forced-color-adjust: none;
+}
+
+.bar.active,
+.rank.active .fill {
+  filter: brightness(1.2);
+}
+
+.ranking {
+  display: grid;
+  grid-template-columns: minmax(80px, 34%) 1fr;
+}
+
+.rank {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 0;
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 58px; /* the amount after the longest bar */
+}
+
+.fill {
+  flex: none;
+  height: 16px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--series);
+  forced-color-adjust: none;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Always there, so the page doesn't jump when the numbers appear. */
+.tip-row {
+  min-height: 28px;
+  padding-top: 4px;
+}
+
+.tip {
+  margin: 0;
+}
+
+.tip span {
+  color: var(--text-soft);
+}
+
+details {
+  margin-top: 8px;
+}
+
+summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
