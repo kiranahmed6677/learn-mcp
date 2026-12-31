@@ -73,6 +73,7 @@ Rules for the router:
 | `list_company_members` | Names and emails in D1 | Company and role from the tenant context, admin only. D1 has no RLS, so the `WHERE` is the only guard, and it has its own test | No change |
 | `list_my_companies` | The user's companies in D1 | Filters on the user from the token, not the company. It can't switch company: it says to reconnect | No change |
 | `get_company_settings`, `update_company_settings` | Settings in Neon, cached in KV | `forTenant` through the router, and `tenantKey` for the cache. Update is admin only and clears the cache | No change |
+| `get_company_playbook`, `update_company_playbook` | The playbook in Neon | `forTenant` through the router, with no copy in KV. Update is admin only, with tight limits on every text | No change |
 | `invite_member`, `remove_member` | Members, invitations, tokens and sessions in D1 | Admin only. The company comes from the tenant context, and every `where` names it. People are named by email, because no tool may take a user ID | No change |
 
 ### Resources, skills and prompts
@@ -89,7 +90,9 @@ The skills (`src/skills/source.ts`), served through `skills/list`, `skills/get` 
 
 - `monthly-sales-review` is the same for every company and holds no company's data. It only names tools, and each tool checks the company itself.
 - A skill's address names no company. An address with a company in it is unknown, like any other wrong address.
-- Every answer is marked `cacheScope: "private"`, because one rule covers the whole list and a later skill will differ per company.
+- `company-playbook` is made for the caller's company on every request, from its own row through `forTenant`. A company without a playbook gets the same answer as for a made-up skill.
+- An admin types the playbook and a model reads it. So its texts are short, on one line and free of hidden characters, and they appear only as JSON in a block marked as data. None of it goes in the name or description, which an app reads before anybody approves the skill. This lowers the risk of a hidden instruction but can't remove it. What really limits the harm is that every tool checks the caller's own role.
+- Every answer is marked `cacheScope: "private"`, because the list differs per company and one rule covers it all.
 
 The cross-tenant tests fail when any other resource, skill or prompt is added without attacks on it. Any added later gets the same tenant context with `requireTenant(ctx)` (a test proves it), and may not take a company from its URI or arguments. An answer that depends on the caller is marked `cacheScope: "private"`.
 
@@ -97,8 +100,8 @@ The cross-tenant tests fail when any other resource, skill or prompt is added wi
 
 | Place | Now | Plan |
 | --- | --- | --- |
-| Neon, shared | 12 tables with forced RLS, reached only through the router and its Hyperdrive config | No change |
-| Neon, enterprise | Its own project and Hyperdrive binding, with the same 12 tables and RLS. Reached only through the router | No change |
+| Neon, shared | 13 tables with forced RLS, reached only through the router and its Hyperdrive config | No change |
+| Neon, enterprise | Its own project and Hyperdrive binding, with the same 13 tables and RLS. Reached only through the router | No change |
 | Embeddings | On the same row as their company and text, so RLS covers them too. They can give away what a text is about, so they are treated like the text itself | The same for any new embedding |
 | Vector index | One index per database holds every company's passages. See the limit below | No change |
 | Workers AI | Gets the text of questions, policy rules and product descriptions, to make the embeddings. It gets no company or user ID from this server | Tell clients that this text leaves the database |
@@ -117,10 +120,10 @@ So `forTenant` sets `hnsw.iterative_scan = strict_order`: the index keeps lookin
 
 | Place | Now | Plan |
 | --- | --- | --- |
-| Tool and cache errors (`src/tools/errors.ts`, `src/tenant/settings.ts`) | `orgId`, `requestId`, tool name (or cache action) and error code, so a problem can be traced to a company | No change |
+| Tool, skill and cache errors (`src/tools/errors.ts`, `src/skills/source.ts`, `src/tenant/settings.ts`) | `orgId`, `requestId`, tool or skill name (or cache action) and error code, so a problem can be traced to a company | No change |
 | Connection errors (`src/db/client.ts`) | The binding's name and error code | No change |
 
-Never logged: rows, questions, policy text, SQL, tokens, emails or connection strings.
+Never logged: rows, questions, policy or playbook text, SQL, tokens, emails or connection strings.
 
 ### Other places
 

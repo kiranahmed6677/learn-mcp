@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { asWorker, listTools } from "../helpers";
+import { asWorker, listTools, rpc } from "../helpers";
 import { askBeforeAndAfter, checkAddPolicy, checkAnswers, checkCreateOrder, TOOL_CASES, type TwoCompanies } from "../two-companies";
 
 // The check of the queries themselves. Row-level security would hide a query
@@ -22,6 +22,12 @@ describe("query check: every tool, with row-level security skipped", () => {
       const all = await c.query<{ n: number }>("SELECT count(DISTINCT org_id)::int AS n FROM sales.orders");
       expect(all.rows[0]!.n).toBeGreaterThanOrEqual(2);
     });
+  });
+
+  it("the company-playbook skill filters on the company itself", async () => {
+    const { text } = await rpc(companies.us.token, "resources/read", { uri: "skill://company-playbook/SKILL.md" });
+    expect(text).toContain("Sold in full boxes.");
+    expect(text).not.toContain("LEAK");
   });
 
   it("has a case for every tool the server offers", async () => {

@@ -14,6 +14,7 @@ const WRITE_ARGS: Record<string, Record<string, unknown>> = {
   create_order: { customer: "Nobody", items: [{ product: "Nothing", quantity: 1 }] },
   invite_member: { email: "nobody@mart.example" },
   remove_member: { email: "nobody@mart.example" },
+  update_company_playbook: { monthlySalesTarget: 1000 },
   update_company_settings: { currency: "PKR" },
 };
 /** These use only the sign-in data in D1, so the tenant router plays no part. */

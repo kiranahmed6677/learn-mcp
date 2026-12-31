@@ -14,6 +14,7 @@ describe("tool list", () => {
       "create_order",
       "describe_schema",
       "find_products",
+      "get_company_playbook",
       "get_company_settings",
       "get_sales_summary",
       "invite_member",
@@ -23,6 +24,7 @@ describe("tool list", () => {
       "remove_member",
       "search_sales_policy",
       "show_order_form",
+      "update_company_playbook",
       "update_company_settings",
     ]);
     // Clients use these hints to decide when to ask the user first.
@@ -32,6 +34,7 @@ describe("tool list", () => {
         create_order: { destructiveHint: false, idempotentHint: false },
         invite_member: { destructiveHint: false, idempotentHint: true },
         remove_member: { destructiveHint: true, idempotentHint: true },
+        update_company_playbook: { destructiveHint: true, idempotentHint: true },
         update_company_settings: { destructiveHint: true, idempotentHint: true },
       };
       const expected = writes[tool.name];

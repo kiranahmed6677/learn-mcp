@@ -50,6 +50,12 @@ export async function addCompany(orgId: string, kind: "ours" | "theirs", inDatab
       await c.query("INSERT INTO sales.customers (org_id, customer_id, name, email, city) VALUES ($1, 3, 'LEAK Mart', 'leak@mart.example', 'LEAK City')", [orgId]);
     }
     await c.query("INSERT INTO sales.company_settings (org_id, currency, sales_threshold) VALUES ($1, $2, $3)", [orgId, theirs ? "EUR" : "PKR", theirs ? 9000 : 100]);
+    await c.query("INSERT INTO sales.company_playbooks (org_id, monthly_sales_target, product_terms, sign_off_steps) VALUES ($1, $2, $3, $4)", [
+      orgId,
+      theirs ? 90_000 : 500,
+      JSON.stringify([{ product: "Tea", term: theirs ? "LEAK: sold loose." : "Sold in full boxes." }]),
+      JSON.stringify([theirs ? "LEAK: nobody signs." : "A manager agrees to orders above 500."]),
+    ]);
     // Both companies have a document of the same name, with a rule on the same line.
     await c.query("INSERT INTO sales.policy_documents (org_id, document_id, title) VALUES ($1, 'returns.md', $2)", [orgId, theirs ? "LEAK Returns" : "Returns"]);
     await c.query(
@@ -96,6 +102,7 @@ export const TOOL_CASES: Record<string, ToolCase[]> = {
     { args: { design: "all" }, found: (o) => Math.min(...o.tables.map((t: { rowsForYourCompany: number }) => t.rowsForYourCompany)) },
   ],
   find_products: [{ args: { need: "leaves for tea" }, found: (o) => o.products.length }],
+  get_company_playbook: [{ args: {}, found: (o) => (o.currency === "PKR" && o.monthlySalesTarget === 500 ? Math.min(o.productTerms.length, o.signOffSteps.length) : 0) }],
   get_company_settings: [{ args: {}, found: (o) => (o.currency === "PKR" && o.salesThreshold === 100 ? 1 : 0) }],
   get_sales_summary: ["month", "product", "customer"].map((groupBy) => ({
     args: { groupBy, limit: 24 },
@@ -115,11 +122,12 @@ export const TOOL_CASES: Record<string, ToolCase[]> = {
     { args: { customer: "south@mart.example", items: [{ product: "Tea", quantity: 2 }] }, found: (o) => Math.min(o.products.length, o.customers.length) },
   ],
   // These write, so they have their own tests: checkCreateOrder below, and
-  // settings.test.ts, members.test.ts and add-policy.test.ts.
+  // settings.test.ts, playbook.test.ts, members.test.ts and add-policy.test.ts.
   add_policy_document: [],
   create_order: [],
   invite_member: [],
   remove_member: [],
+  update_company_playbook: [],
   update_company_settings: [],
 };
 

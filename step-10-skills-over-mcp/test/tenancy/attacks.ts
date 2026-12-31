@@ -26,6 +26,8 @@ const LEAKS_INVITED = "leak-guest@mart.example"; // invited to B, not yet joined
 const UNKNOWN = "Zzyzx";
 /** The one skill every company gets (src/skills/source.ts). */
 const SHARED_SKILL = "skill://monthly-sales-review/SKILL.md";
+/** Every company's own playbook has this same address. */
+const PLAYBOOK_SKILL = "skill://company-playbook/SKILL.md";
 
 interface Attempt {
   args: Record<string, unknown>;
@@ -39,6 +41,7 @@ const VALID: Record<string, Record<string, unknown>> = {
   create_order: { customer: "North Mart", items: [{ product: "Tea", quantity: 1 }] },
   invite_member: { email: "someone@mart.example" },
   remove_member: { email: "someone@mart.example" },
+  update_company_playbook: { monthlySalesTarget: 1000 },
   update_company_settings: { currency: "USD" },
 };
 const validArgs = (tool: string) => VALID[tool] ?? TOOL_CASES[tool]![0]!.args;
@@ -74,6 +77,10 @@ const attempts = (b: TestUser): Record<string, Attempt[]> => ({
     { args: { need: "LEAK Gold" }, must: "as unknown" },
     { args: { need: "LEAK leaves for tea" }, must: "nothing of B" }, // word for word B's description
     { args: { need: "leaves for tea", limit: 50 }, must: "refused" },
+  ],
+  get_company_playbook: [
+    { args: { key: tenantKey(b, "playbook") }, must: "refused" },
+    { args: {}, must: "nothing of B" },
   ],
   get_company_settings: [
     { args: { key: tenantKey(b, "settings") }, must: "refused" },
@@ -120,6 +127,10 @@ const attempts = (b: TestUser): Record<string, Attempt[]> => ({
     { args: { limit: 500 }, must: "refused" },
     // B has customers of the same names. Counting them too would make A's emails appear.
     { args: { customer: "North Mart" }, must: "nothing of B" },
+  ],
+  update_company_playbook: [
+    { args: { monthlySalesTarget: 1000, for: b.orgId }, must: "refused" },
+    { args: { productTerms: [{ product: "Tea", term: "Sold in full boxes.", org_id: b.orgId }] }, must: "refused" },
   ],
   update_company_settings: [{ args: { currency: "USD", key: tenantKey(b, "settings") }, must: "refused" }],
 });
@@ -273,10 +284,38 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
         expectNothingOfB(list.text, {}, "resources/templates/list");
       });
 
+      it("the company-playbook skill is A's own, through skills/list, skills/get and resources/read", async () => {
+        const answers = async (token: string) => ({
+          list: await rpc(token, "skills/list"),
+          get: await rpc(token, "skills/get", { uri: PLAYBOOK_SKILL }),
+          read: await rpc(token, "resources/read", { uri: PLAYBOOK_SKILL }),
+        });
+        const [ofA, ofB] = [await answers(a.token), await answers(b.token)];
+        expect(ofA.read.text).toContain("Sold in full boxes.");
+        expect(ofB.read.text).toContain("LEAK: sold loose."); // so there was something to leak
+        for (const method of ["list", "get", "read"] as const) {
+          expectNothingOfB(ofA[method].text, {}, method);
+          // Digests differ too: A's list never carries B's.
+          expect(ofA[method].text, method).not.toBe(ofB[method].text);
+          expect(ofA[method].message.result, method).toMatchObject({ cacheScope: "private", ttlMs: 0 });
+        }
+      });
+
+      it("a company without a playbook gets the same answer as for a made-up skill, though B has one", async () => {
+        const none = await createTestUser("admin", `org_none_${crypto.randomUUID().slice(0, 8)}`);
+        expect((await rpc(none.token, "skills/list")).text).not.toContain("company-playbook");
+        for (const method of ["skills/get", "resources/read"]) {
+          const refused = await rpc(none.token, method, { uri: PLAYBOOK_SKILL });
+          const unknown = await rpc(none.token, method, { uri: PLAYBOOK_SKILL.replace("company-playbook", UNKNOWN) });
+          expect(refused.message.error?.code, method).toBe(-32602);
+          expect(refused.text.replaceAll("company-playbook", UNKNOWN), method).toBe(unknown.text);
+        }
+      });
+
       it("skills/list offers the shared skill, which is the same for A and B and holds nothing of B", async () => {
         const list = await rpc(a.token, "skills/list");
         const entries = (list.message.result as { skills: { uri: string; resources: { uri: string }[] }[] }).skills;
-        expect(entries.map((s) => s.uri)).toEqual([SHARED_SKILL]);
+        expect(entries.map((s) => s.uri)).toEqual([SHARED_SKILL, PLAYBOOK_SKILL]);
         expectNothingOfB(list.text, {}, "skills/list");
         for (const { uri } of entries[0]!.resources) {
           const file = await rpc(a.token, "resources/read", { uri });
@@ -287,7 +326,7 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
       });
 
       it("a skill address with B's company in it is refused, and so is a company given beside a real one", async () => {
-        for (const uri of [`skill://${b.orgId}/SKILL.md`, `skill://${b.orgId}/monthly-sales-review/SKILL.md`, `skill://monthly-sales-review/${b.orgId}/SKILL.md`, `${SHARED_SKILL}?org_id=${b.orgId}`]) {
+        for (const uri of [`skill://${b.orgId}/SKILL.md`, `skill://${b.orgId}/monthly-sales-review/SKILL.md`, `skill://monthly-sales-review/${b.orgId}/SKILL.md`, `${SHARED_SKILL}?org_id=${b.orgId}`, `${PLAYBOOK_SKILL}?org_id=${b.orgId}`, `skill://company-playbook/${b.orgId}/SKILL.md`, `skill://${b.orgId}/company-playbook/SKILL.md`]) {
           for (const method of ["skills/get", "resources/read"]) {
             const { text, message } = await rpc(a.token, method, { uri });
             expect(message.error?.code, `${method} ${uri}`).toBe(-32602);
@@ -295,7 +334,7 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
           }
         }
         // An extra parameter changes nothing: A gets its own answer.
-        for (const [method, params] of [["skills/list", {}], ["skills/get", { uri: SHARED_SKILL }], ["resources/read", { uri: SHARED_SKILL }]] as const) {
+        for (const [method, params] of [["skills/list", {}], ["skills/get", { uri: SHARED_SKILL }], ["resources/read", { uri: SHARED_SKILL }], ["skills/get", { uri: PLAYBOOK_SKILL }], ["resources/read", { uri: PLAYBOOK_SKILL }]] as const) {
           const named = await rpc(a.token, method, { ...params, org_id: b.orgId, orgId: b.orgId });
           expect(named.text, method).toBe((await rpc(a.token, method, params)).text);
         }
@@ -366,6 +405,11 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
         } as never);
         const answers = await runAll(a.token);
         expect(answers.map((x) => x.output)).toEqual(normal.map((x) => x.output));
+
+        // The playbook skill reads the same way, and stays A's.
+        const skill = await rpc(a.token, "resources/read", { uri: PLAYBOOK_SKILL });
+        expect(skill.text).toContain("Sold in full boxes.");
+        expectNothingOfB(skill.text, {}, PLAYBOOK_SKILL);
 
         // create_order too: it still can't find B's customer, or take B's next number (SO-9001).
         const refused = await callTool(a.token, "create_order", { customer: "LEAK Mart", items: [{ product: "Tea", quantity: 1 }] });
@@ -492,6 +536,8 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
       ["skills/list"],
       ["skills/get", { uri: SHARED_SKILL }],
       ["resources/read", { uri: SHARED_SKILL }],
+      ["skills/get", { uri: PLAYBOOK_SKILL }],
+      ["resources/read", { uri: PLAYBOOK_SKILL }],
       ["prompts/list"],
       ["prompts/get", { name: "sales_report" }],
     ];

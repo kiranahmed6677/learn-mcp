@@ -10,8 +10,8 @@ const files = readdirSync(src, { recursive: true, encoding: "utf8" })
   .map((f) => ({ name: f.replaceAll("\\", "/"), text: readFileSync(path.join(src, f), "utf8") }));
 
 describe("the tenant router's boundaries", () => {
-  it("no tool, skill or sales query knows the tier or the database", () => {
-    const toolCode = files.filter((f) => /^(tools|skills|sales)\//.test(f.name));
+  it("no tool, skill, playbook or sales query knows the tier or the database", () => {
+    const toolCode = files.filter((f) => /^(tools|skills|playbook|sales)\//.test(f.name));
     expect(toolCode.length).toBeGreaterThan(5);
     const breaches = toolCode.filter((f) => /\btier\b|\bbinding\b|enterprise|connectionString|withConnection|tenant\/router/i.test(f.text) || /HYPERDRIVE/.test(f.text));
     expect(breaches.map((f) => f.name)).toEqual([]);

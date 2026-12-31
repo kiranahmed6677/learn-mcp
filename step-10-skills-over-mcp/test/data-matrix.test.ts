@@ -13,8 +13,9 @@ const THEM = `org_matrix_them_${crypto.randomUUID().slice(0, 8)}`;
 const NEW = `org_matrix_new_${crypto.randomUUID().slice(0, 8)}`;
 
 const SALES = ["sales.customers", "sales.categories", "sales.products", "sales.orders", "sales.order_items"];
-/** Not in SALES, because the connector has fewer rights on these (migration 0010). */
+/** Not in SALES, because the connector has fewer rights on these (migrations 0010 and 0012). */
 const DOCUMENTS = "sales.policy_documents";
+const PLAYBOOKS = "sales.company_playbooks";
 const PASSAGES = "sales.policy_passages";
 const STAGING = ["staging.flat_sales", "staging.order_lines_1nf", "staging.orders_2nf", "staging.order_lines_2nf"];
 
@@ -46,7 +47,7 @@ describe("data matrix: every table", () => {
     await addCompany(THEM, "theirs");
   }, 60_000);
 
-  it.each([...SALES, DOCUMENTS, PASSAGES, ...STAGING])("%s shows a company only its own rows", async (table) => {
+  it.each([...SALES, PLAYBOOKS, DOCUMENTS, PASSAGES, ...STAGING])("%s shows a company only its own rows", async (table) => {
     await as(US, async (c) => {
       // No WHERE on purpose: the database itself must do the filtering.
       expect(await count(c, table), "our own rows").toBeGreaterThan(0);
@@ -55,16 +56,16 @@ describe("data matrix: every table", () => {
     });
   });
 
-  it.each([...SALES, DOCUMENTS, PASSAGES, ...STAGING])("%s shows nothing when no company is set", async (table) => {
+  it.each([...SALES, PLAYBOOKS, DOCUMENTS, PASSAGES, ...STAGING])("%s shows nothing when no company is set", async (table) => {
     await as(null, async (c) => expect(await count(c, table)).toBe(0));
     await as("", async (c) => expect(await count(c, table)).toBe(0));
   });
 
-  it.each([...SALES, DOCUMENTS, PASSAGES])("%s refuses a new row for another company", async (table) => {
+  it.each([...SALES, PLAYBOOKS, DOCUMENTS, PASSAGES])("%s refuses a new row for another company", async (table) => {
     await as(US, (c) => expect(c.query(copyRowTo(table), [NEW])).rejects.toThrow(/row-level security/));
   });
 
-  it.each([...SALES, DOCUMENTS])("%s can't move a row to another company", async (table) => {
+  it.each([...SALES, PLAYBOOKS, DOCUMENTS])("%s can't move a row to another company", async (table) => {
     await as(US, (c) => expect(c.query(`UPDATE ${table} SET org_id = $1`, [NEW])).rejects.toThrow(/row-level security/));
   });
 

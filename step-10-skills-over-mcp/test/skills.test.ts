@@ -1,8 +1,8 @@
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
-import { exports } from "cloudflare:workers";
+import type { Client } from "@modelcontextprotocol/client";
+import type { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestUser, listTools, MCP_URL, rpc } from "./helpers";
+import { createTestUser, listTools, rpc } from "./helpers";
+import { connectApp } from "./skills-client";
 
 // Skills over MCP, as an app uses them. SkillsClient is the SDK's own app side:
 // like Claude, it refuses a file whose size, digest or frontmatter differs from
@@ -18,19 +18,7 @@ let skills: SkillsClient;
 
 beforeAll(async () => {
   ({ token } = await createTestUser("member"));
-  client = new Client({ name: "vitest", version: "1.0.0" }, { versionNegotiation: { mode: "auto" } });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(MCP_URL), {
-      // Straight to the Worker under test, as a signed-in member.
-      fetch: (url, init) => {
-        const headers = new Headers(init?.headers);
-        headers.set("authorization", `Bearer ${token}`);
-        headers.set("host", "localhost:8787");
-        return exports.default.fetch(new Request(url, { ...init, headers }));
-      },
-    }),
-  );
-  skills = new SkillsClient(client);
+  ({ client, skills } = await connectApp(token));
 });
 afterAll(() => client?.close());
 

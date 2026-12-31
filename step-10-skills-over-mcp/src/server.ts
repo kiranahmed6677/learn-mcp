@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { skills } from "./skills/source";
 import { registerAddPolicyDocument } from "./tools/add-policy-document";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
+import { registerCompanyPlaybook } from "./tools/company-playbook";
 import { registerCompanySettings } from "./tools/company-settings";
 import { registerCompareDesigns } from "./tools/compare-designs";
 import { registerCreateOrder } from "./tools/create-order";
@@ -45,9 +46,10 @@ export function createServer(): McpServer {
   registerShowOrderForm(server);
   registerCreateOrder(server);
 
-  // The user's companies, and this company's settings. Changing them is admin-only.
+  // The user's companies, and this company's settings and playbook. Changing them is admin-only.
   registerListMyCompanies(server);
   registerCompanySettings(server);
+  registerCompanyPlaybook(server);
 
   // Admin-only: each checks the caller's current role on every call.
   registerListCompanyMembers(server);
@@ -56,7 +58,7 @@ export function createServer(): McpServer {
   // The pages that chat apps show for some tools. They hold no company data.
   registerWidgets(server);
 
-  // Know-how for whole jobs, such as the monthly sales review (Skills over MCP).
+  // Know-how for whole jobs (Skills over MCP): the monthly sales review, and the company's own playbook.
   skills.attach(server);
 
   return server;

@@ -51,7 +51,7 @@ describe("the connector role", () => {
     );
     expect(rows).toEqual([
       { schema: "sales", rights: "select insert delete" }, // policy_passages: replaced, never edited
-      { schema: "sales", rights: "select insert update" }, // company_settings, policy_documents
+      { schema: "sales", rights: "select insert update" }, // company_settings, company_playbooks, policy_documents
       { schema: "sales", rights: "select insert update delete" },
       { schema: "staging", rights: "select" },
     ]);
