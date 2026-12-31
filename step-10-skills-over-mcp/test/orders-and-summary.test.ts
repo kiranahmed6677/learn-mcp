@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { encodeCursor } from "../src/sales/orders";
 import { asOwner, callTool, createTestUser } from "./helpers";
+import { addCompany } from "./two-companies";
 
 const DEMO = "org_demo_stockroom";
 type Order = { orderId: string; orderDate: string; customer: string; lines: number; total: number };
@@ -114,6 +115,14 @@ describe("get_sales_summary", () => {
     const products = await callTool(token, "get_sales_summary", { groupBy: "product", limit: 3 });
     expect(products.structuredContent.rows).toHaveLength(3);
     expect(products.content[0].text).toContain("Only the top 3");
+  });
+
+  it("leaves out a month with no orders, as its description says", async () => {
+    const { token, orgId } = await createTestUser("admin");
+    await addCompany(orgId, "ours"); // orders in January and February
+    await callTool(token, "create_order", { customer: "North Mart", items: [{ product: "Tea", quantity: 1 }], orderDate: "2026-04-12" });
+    const { rows } = (await callTool(token, "get_sales_summary", { groupBy: "month" })).structuredContent;
+    expect(rows.map((r: { month: string }) => r.month).sort()).toEqual(["2026-01", "2026-02", "2026-04"]);
   });
 
   it("agrees with list_orders for one month", async () => {

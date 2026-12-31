@@ -56,6 +56,20 @@ describe("tool list", () => {
     expect(text("create_order")).toContain("use show_order_form instead");
   });
 
+  // An app without skills sees only the tools, so a rule for every call can't live in a skill alone.
+  it("says in the tools what must hold on every call, and leaves whole jobs to the skills", async () => {
+    const { token } = await createTestUser();
+    const tools = await listTools(token);
+    const all = (name: string) => JSON.stringify(tools.find((t) => t.name === name));
+    expect(all("get_sales_summary")).toContain("A month with no orders is left out");
+    expect(all("get_sales_summary")).toContain("don't repeat its numbers");
+    expect(all("get_sales_summary")).not.toContain("report");
+    expect(all("get_company_settings")).toContain("don't guess");
+    expect(all("list_orders")).toContain("never page through orders and add them up");
+    expect(all("get_company_playbook")).toContain("never say that an action is approved");
+    expect(all("update_company_playbook")).toContain("a list replaces the whole old list");
+  });
+
   it("has three or more test questions for each screen, and some that need none", async () => {
     const { token } = await createTestUser();
     const tools = await listTools(token);

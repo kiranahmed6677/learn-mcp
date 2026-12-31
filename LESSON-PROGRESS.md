@@ -3,8 +3,8 @@
 A bookmark for the teacher. It isn't graded and doesn't replace `NOTES.md`.
 
 - **Step:** 10, Skills over MCP (`step-10-skills-over-mcp`)
-- **Finished:** instructions 1 to 5: both skills are served, with `get_company_playbook` and the admin-only `update_company_playbook`. Migration 0012 is on both dev branches, not on the live ones. Not deployed, and not yet seen in the MCP Inspector (Part 7A)
-- **Next task:** instruction 6, tools or skill: show a before-and-after table with reasons first, then change. Look at whether the shared skill should name `get_company_playbook`. Then 7, testing. The learner says "go" for each part
+- **Finished:** instructions 1 to 6 (all six moves between tools and skills made): both skills are served, with `get_company_playbook` and the admin-only `update_company_playbook`. Migration 0012 is on both dev branches, not on the live ones. Not deployed, and not yet seen in the MCP Inspector (Part 7A)
+- **Next task:** instruction 7. First 7A on this computer: retrieval check, MCP Inspector, `evals/skill-choice.json`. Then 7B, live: ask before each step. In ChatGPT, test that "make me a sales report" still opens the chart
 - **At deploy time:** migration 0012 on both live Neon branches, and the live D1 is empty: it needs the sign-in tables, a secret, sign-up, both companies, sample data, policies and embeddings
 - **Uses** `wrangler` and `wrangler.jsonc`, by the learner's choice
 - **Tests:** all 578 pass, but "ten orders at the same moment" can hit the 5-second limit when everything is slow

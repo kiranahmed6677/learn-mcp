@@ -5,6 +5,8 @@
   { "ask": "How are sales going this year?", "tool": "get_sales_summary", "screen": "sales-chart" },
   { "ask": "Which month was our worst?", "tool": "get_sales_summary", "screen": "sales-chart" },
   { "ask": "Who are our biggest customers?", "tool": "get_sales_summary", "screen": "sales-chart" },
+  { "ask": "Make me a sales report for last month.", "tool": "get_sales_summary", "screen": "sales-chart" },
+  { "ask": "Did we sell anything in every month this year?", "tool": "get_sales_summary", "screen": "sales-chart" },
   { "ask": "I need to enter a new order.", "tool": "show_order_form", "screen": "order-form" },
   { "ask": "Al-Noor Mart just phoned, they want 3 Sugar 5kg.", "tool": "show_order_form", "screen": "order-form" },
   { "ask": "Record a sale to Crescent Grocers for yesterday.", "tool": "show_order_form", "screen": "order-form" },
