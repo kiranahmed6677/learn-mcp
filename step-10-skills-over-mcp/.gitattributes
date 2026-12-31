@@ -2,3 +2,7 @@
 # saves a checksum of each file, so a changed line ending looks like an edited
 # migration and is refused.
 *.sql text eol=lf
+
+# The same for skills: an app checks a digest of each file's exact bytes, so
+# Windows and GitHub must have the same ones.
+src/skills/**/*.md text eol=lf
