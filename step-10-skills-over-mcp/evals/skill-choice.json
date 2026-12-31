@@ -1,0 +1,14 @@
+[
+  { "ask": "Prepare our monthly sales review.", "skill": "monthly-sales-review" },
+  { "ask": "Write a summary of February's sales that I can send to my boss.", "skill": "monthly-sales-review" },
+  { "ask": "Make me a sales report for last month.", "skill": "monthly-sales-review" },
+  { "ask": "How did March go, and what should we do about it?", "skill": "monthly-sales-review" },
+  { "ask": "Did we reach our sales target in March?", "skill": "company-playbook" },
+  { "ask": "What are our own terms for selling tea?", "skill": "company-playbook" },
+  { "ask": "Who needs to sign off on a big order?", "skill": "company-playbook" },
+  { "ask": "Show me the orders from March 2026.", "skill": null },
+  { "ask": "Which month was our worst?", "skill": null },
+  { "ask": "How many days does a customer have to return something?", "skill": null },
+  { "ask": "What currency does our company use?", "skill": null },
+  { "ask": "I need to enter a new order.", "skill": null }
+]

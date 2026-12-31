@@ -45,3 +45,11 @@ describe.each(readdirSync(root))("the skill %s", (name) => {
     expect(text).not.toContain("\r");
   });
 });
+
+it("has three or more test questions for each skill, and some that need none", () => {
+  // For trying by hand in the apps: only a model can show whether it picks the right skill.
+  const questions = JSON.parse(readFileSync(path.join(src, "..", "evals", "skill-choice.json"), "utf8")) as { ask: string; skill: string | null }[];
+  const names = [...readdirSync(root), null];
+  expect(questions.filter((q) => !names.includes(q.skill))).toEqual([]);
+  for (const name of names) expect(questions.filter((q) => q.skill === name).length, String(name)).toBeGreaterThanOrEqual(3);
+});
