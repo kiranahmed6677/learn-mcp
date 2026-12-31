@@ -3,8 +3,8 @@
 A bookmark for the teacher. It isn't graded and doesn't replace `NOTES.md`.
 
 - **Step:** 10, Skills over MCP (`step-10-skills-over-mcp`)
-- **Finished:** instructions 1 to 3: the copy (committed), the plan, and the text of the shared `monthly-sales-review` skill (`src/skills/v1/`). The server does not serve it yet. Not deployed
-- **Next task:** instruction 4, serve the skill with the SDK (`src/skills/source.ts`). Then 5, the company playbook. One part at a time, and the learner says "go" for each. Open choice: a read-only `get_company_playbook` tool
+- **Finished:** instructions 1 to 4: the server now serves the shared `monthly-sales-review` skill (`src/skills/source.ts`), tested with the SDK's own client and cross-tenant attacks. Not deployed, and not yet seen in the MCP Inspector (Part 7A)
+- **Next task:** instruction 5, the company playbook: migration 0012, the admin tool, the skill and its tests. The learner says "go" for each part. Open choice: a read-only `get_company_playbook` tool
 - **At deploy time:** migration 0012 on both live Neon branches, and the live D1 is empty: it needs the sign-in tables, a secret, sign-up, both companies, sample data, policies and embeddings
 - **Uses** `wrangler` and `wrangler.jsonc`, by the learner's choice
 - **Tests:** all 504 pass, but "ten orders at the same moment" can hit the 5-second limit when everything is slow

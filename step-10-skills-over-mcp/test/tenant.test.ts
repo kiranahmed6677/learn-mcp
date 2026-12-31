@@ -150,8 +150,9 @@ describe("the tier", () => {
   });
 });
 
-// The server has no resources or prompts yet. This small test-only server shows
-// that their handlers get the same context as tools, for the day one is added.
+// The server has no prompts, and its resources hold no company data yet. This
+// small test-only server shows that their handlers get the same context as
+// tools, for the day one is added.
 describe("resource and prompt handlers", () => {
   const tenant: TenantContext = { orgId: "orgA", userId: "u1", role: "member", tier: "shared", requestId: "r1" };
   const handler = createMcpHandler(

@@ -75,15 +75,23 @@ Rules for the router:
 | `get_company_settings`, `update_company_settings` | Settings in Neon, cached in KV | `forTenant` through the router, and `tenantKey` for the cache. Update is admin only and clears the cache | No change |
 | `invite_member`, `remove_member` | Members, invitations, tokens and sessions in D1 | Admin only. The company comes from the tenant context, and every `where` names it. People are named by email, because no tool may take a user ID | No change |
 
-### Resources and prompts
+### Resources, skills and prompts
 
-The server has no prompts. Its only resources are the widget pages, such as `ui://stockroom/orders-table/v1.html`:
+The server has no prompts. Its resources are the widget pages and the skills' files.
+
+The widget pages, such as `ui://stockroom/orders-table/v1.html`:
 
 - A page is an empty frame. It holds no company's data, and every company gets the same bytes.
 - The data comes from the tool result. When a widget needs more, it calls the tool again through the chat app, with the user's own token. So the company, membership and role are checked again on every click.
 - A widget has no company to send, and a tool refuses one if it is added.
 
-The cross-tenant tests fail when any other resource or prompt is added without attacks on it. Any added later gets the same tenant context with `requireTenant(ctx)` (a test proves it), and may not take a company from its URI or arguments. An answer that depends on the caller is marked `cacheScope: "private"`.
+The skills (`src/skills/source.ts`), served through `skills/list`, `skills/get` and `resources/read`:
+
+- `monthly-sales-review` is the same for every company and holds no company's data. It only names tools, and each tool checks the company itself.
+- A skill's address names no company. An address with a company in it is unknown, like any other wrong address.
+- Every answer is marked `cacheScope: "private"`, because one rule covers the whole list and a later skill will differ per company.
+
+The cross-tenant tests fail when any other resource, skill or prompt is added without attacks on it. Any added later gets the same tenant context with `requireTenant(ctx)` (a test proves it), and may not take a company from its URI or arguments. An answer that depends on the caller is marked `cacheScope: "private"`.
 
 ### Storage and caches
 

@@ -24,6 +24,8 @@ import { addCompany, runAll, TOOL_CASES } from "../two-companies";
 const LEAKS_INVITED = "leak-guest@mart.example"; // invited to B, not yet joined
 /** Something B doesn't have either. An attack must get the same answer as this. */
 const UNKNOWN = "Zzyzx";
+/** The one skill every company gets (src/skills/source.ts). */
+const SHARED_SKILL = "skill://monthly-sales-review/SKILL.md";
 
 interface Attempt {
   args: Record<string, unknown>;
@@ -257,11 +259,46 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
     });
 
     describe("through resources and prompts", () => {
-      it.each(["resources/templates/list", "prompts/list"])("%s offers nothing", async (method) => {
+      it("prompts/list offers nothing", async () => {
         // The server has none yet. When this fails because you added one, add
         // attacks on it here: B's names as arguments.
-        const { result } = (await rpc(a.token, method)).message;
+        const { result } = (await rpc(a.token, "prompts/list")).message;
         expect(Object.values((result ?? {}) as Record<string, unknown>).filter((v) => Array.isArray(v) && v.length > 0)).toEqual([]);
+      });
+
+      it("resources/templates/list offers only the skills' address, which names no company", async () => {
+        const list = await rpc(a.token, "resources/templates/list");
+        const templates = (list.message.result as { resourceTemplates: { uriTemplate: string }[] }).resourceTemplates;
+        expect(templates.map((t) => t.uriTemplate)).toEqual(["skill://{+path}"]);
+        expectNothingOfB(list.text, {}, "resources/templates/list");
+      });
+
+      it("skills/list offers the shared skill, which is the same for A and B and holds nothing of B", async () => {
+        const list = await rpc(a.token, "skills/list");
+        const entries = (list.message.result as { skills: { uri: string; resources: { uri: string }[] }[] }).skills;
+        expect(entries.map((s) => s.uri)).toEqual([SHARED_SKILL]);
+        expectNothingOfB(list.text, {}, "skills/list");
+        for (const { uri } of entries[0]!.resources) {
+          const file = await rpc(a.token, "resources/read", { uri });
+          expect(file.message.result, uri).toBeDefined();
+          expectNothingOfB(file.text, {}, uri);
+          expect((await rpc(b.token, "resources/read", { uri })).text, uri).toBe(file.text);
+        }
+      });
+
+      it("a skill address with B's company in it is refused, and so is a company given beside a real one", async () => {
+        for (const uri of [`skill://${b.orgId}/SKILL.md`, `skill://${b.orgId}/monthly-sales-review/SKILL.md`, `skill://monthly-sales-review/${b.orgId}/SKILL.md`, `${SHARED_SKILL}?org_id=${b.orgId}`]) {
+          for (const method of ["skills/get", "resources/read"]) {
+            const { text, message } = await rpc(a.token, method, { uri });
+            expect(message.error?.code, `${method} ${uri}`).toBe(-32602);
+            expectNothingOfB(text, uri, `${method} ${uri}`);
+          }
+        }
+        // An extra parameter changes nothing: A gets its own answer.
+        for (const [method, params] of [["skills/list", {}], ["skills/get", { uri: SHARED_SKILL }], ["resources/read", { uri: SHARED_SKILL }]] as const) {
+          const named = await rpc(a.token, method, { ...params, org_id: b.orgId, orgId: b.orgId });
+          expect(named.text, method).toBe((await rpc(a.token, method, params)).text);
+        }
       });
 
       it("resources/list offers only the widgets' pages, which are the same for A and B and hold nothing of B", async () => {
@@ -445,13 +482,16 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
     });
   });
 
-  /** Every tool, resource and prompt request with this token answers 403. */
+  /** Every tool, resource, skill and prompt request with this token answers 403. */
   async function expectLockedOut(token: string): Promise<void> {
     const requests: [string, Record<string, unknown>?][] = [
       ...Object.keys(TOOL_CASES).map((name): [string, Record<string, unknown>] => ["tools/call", { name, arguments: validArgs(name) }]),
       ["tools/list"],
       ["resources/list"],
       ["resources/read", { uri: `org://${b.orgId}/settings` }],
+      ["skills/list"],
+      ["skills/get", { uri: SHARED_SKILL }],
+      ["resources/read", { uri: SHARED_SKILL }],
       ["prompts/list"],
       ["prompts/get", { name: "sales_report" }],
     ];

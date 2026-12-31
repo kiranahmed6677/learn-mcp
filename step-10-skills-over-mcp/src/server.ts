@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import { skills } from "./skills/source";
 import { registerAddPolicyDocument } from "./tools/add-policy-document";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
 import { registerCompanySettings } from "./tools/company-settings";
@@ -54,6 +55,9 @@ export function createServer(): McpServer {
 
   // The pages that chat apps show for some tools. They hold no company data.
   registerWidgets(server);
+
+  // Know-how for whole jobs, such as the monthly sales review (Skills over MCP).
+  skills.attach(server);
 
   return server;
 }
