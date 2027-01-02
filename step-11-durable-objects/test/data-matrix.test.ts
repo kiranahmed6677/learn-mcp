@@ -1,6 +1,6 @@
 import type { Client } from "pg";
 import { beforeAll, describe, expect, it } from "vitest";
-import { addCompany, askBeforeAndAfter, checkAnswers, checkCreateOrder, TOOL_CASES, type TwoCompanies } from "./two-companies";
+import { addCompany, askBeforeAndAfter, checkAnswers, checkCreateOrder, checkSubmitDraft, TOOL_CASES, type TwoCompanies } from "./two-companies";
 import { asWorker, listTools } from "./helpers";
 
 // The data matrix (book lesson 19.12): act as one company and try to reach
@@ -127,4 +127,6 @@ describe("data matrix: every tool", () => {
   });
 
   it("create_order works only with our own data", () => checkCreateOrder(companies));
+
+  it("submit_draft works only with our own data", () => checkSubmitDraft(companies));
 });

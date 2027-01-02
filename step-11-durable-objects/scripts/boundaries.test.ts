@@ -21,4 +21,8 @@ describe("the tenant router's boundaries", () => {
     expect(files.filter((f) => /env\w*\.HYPERDRIVE/.test(f.text)).map((f) => f.name)).toEqual(["tenant/router.ts"]);
     expect(files.filter((f) => /from ".*\/router"/.test(f.text)).map((f) => f.name)).toEqual(["db/client.ts"]);
   });
+
+  it("only userState reaches a user's Durable Object, so its name always comes from the token", () => {
+    expect(files.filter((f) => /USER_STATE/.test(f.text)).map((f) => f.name)).toEqual(["tenant/user-state.ts"]);
+  });
 });

@@ -11,14 +11,20 @@ import { TOOL_CASES } from "./two-companies";
 
 const WRITE_ARGS: Record<string, Record<string, unknown>> = {
   add_policy_document: { document: "attack.md", text: "# Attack\n1. A rule." },
+  add_to_draft: { customer: "Nobody" },
+  clear_draft: {},
   create_order: { customer: "Nobody", items: [{ product: "Nothing", quantity: 1 }] },
   invite_member: { email: "nobody@mart.example" },
   remove_member: { email: "nobody@mart.example" },
+  submit_draft: {},
   update_company_playbook: { monthlySalesTarget: 1000 },
   update_company_settings: { currency: "PKR" },
+  view_draft: {},
 };
 /** These use only the sign-in data in D1, so the tenant router plays no part. */
 const D1_TOOLS = ["invite_member", "list_company_members", "list_my_companies", "remove_member"];
+/** These use only the user's Durable Object. submit_draft isn't here: it writes to the company's database. */
+const DRAFT_TOOLS = ["add_to_draft", "clear_draft", "view_draft"];
 /** Every tool with input it accepts, so only the thing under test can refuse the call. */
 const VALID_CALLS = Object.entries(TOOL_CASES).map(
   ([tool, cases]) => [tool, WRITE_ARGS[tool] ?? cases[0]!.args] as const,
@@ -128,7 +134,10 @@ describe("the tier", () => {
     // Rows waiting in the shared database would be found if a call went there.
     await asOwner((c) => c.query("INSERT INTO sales.customers (org_id, name, email, city) VALUES ($1, 'WRONG PLACE', 'w@mart.example', 'Lahore')", [orgId]));
 
-    for (const [tool, args] of VALID_CALLS.filter(([name]) => !D1_TOOLS.includes(name))) {
+    // A complete draft, so submit_draft gets as far as choosing the database.
+    await callTool(token, "add_to_draft", { customer: "WRONG PLACE", items: [{ product: "Tea", quantity: 1 }] });
+
+    for (const [tool, args] of VALID_CALLS.filter(([name]) => ![...D1_TOOLS, ...DRAFT_TOOLS].includes(name))) {
       const result = await callTool(token, tool, args);
       expect(result.isError, tool).toBe(true);
       expect(JSON.stringify(result)).not.toContain("WRONG PLACE");

@@ -32,7 +32,7 @@ export function registerShowOrderForm(server: McpServer): void {
     {
       title: "Show the order form",
       description:
-        "Open a form in which the user enters a new sales order, checks it and saves it. Use this whenever the user wants to add, enter or record an order, even if some details are missing: fill in what they have said and don't ask for the rest first, because the form does. Opening it saves nothing. The user saves with the form's own button, so don't call create_order for the same order. To look at orders that exist, use list_orders. Works only in the signed-in user's company.",
+        "Open a form in which the user enters a new sales order, checks it and saves it. Use this whenever the user wants to add, enter or record an order, even if some details are missing: fill in what they have said and don't ask for the rest first, because the form does. Only when they want to build the order over several messages, or ask for a draft, use add_to_draft instead. Opening it saves nothing. The user saves with the form's own button, so don't call create_order for the same order. To look at orders that exist, use list_orders. Works only in the signed-in user's company.",
       inputSchema,
       outputSchema: orderFormSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },

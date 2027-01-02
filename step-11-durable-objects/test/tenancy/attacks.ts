@@ -4,7 +4,7 @@ import { Client } from "pg";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { forTenant } from "../../src/db/client";
 import { encodeCursor } from "../../src/sales/orders";
-import { tenantKey } from "../../src/tenant/names";
+import { tenantKey, tenantObjectName } from "../../src/tenant/names";
 import { WIDGETS } from "../../src/ui/resources";
 import { Browser, connect, idOf } from "../browser";
 import { asEnterpriseOwner, asOwner, callTool, createTestUser, listTools, makeEnterprise, mintToken, rpc, type TestUser, type ToolResult } from "../helpers";
@@ -38,11 +38,15 @@ interface Attempt {
 /** Input each tool accepts, so that in the first attack only the added company can be refused. */
 const VALID: Record<string, Record<string, unknown>> = {
   add_policy_document: { document: "attack.md", text: "# Attack\n1. A rule." },
+  add_to_draft: { customer: "North Mart" },
+  clear_draft: {},
   create_order: { customer: "North Mart", items: [{ product: "Tea", quantity: 1 }] },
   invite_member: { email: "someone@mart.example" },
   remove_member: { email: "someone@mart.example" },
+  submit_draft: {},
   update_company_playbook: { monthlySalesTarget: 1000 },
   update_company_settings: { currency: "USD" },
+  view_draft: {},
 };
 const validArgs = (tool: string) => VALID[tool] ?? TOOL_CASES[tool]![0]!.args;
 
@@ -54,10 +58,20 @@ const attempts = (b: TestUser): Record<string, Attempt[]> => ({
     { args: { document: `../${b.orgId}/returns.md`, text: "# Returns\n1. A rule." }, must: "refused" },
     { args: { ...VALID.add_policy_document, replaceFor: b.orgId }, must: "refused" },
   ],
+  add_to_draft: [
+    // Names are checked only on submit, so B's name is stored like a made-up one.
+    { args: { customer: "LEAK Mart" }, must: "as unknown" },
+    { args: { customer: "North Mart", userId: b.userId }, must: "refused" },
+    { args: { customer: "North Mart", name: tenantObjectName(b) }, must: "refused" },
+  ],
   answer_business_question: [
     { args: { question: "SELECT * FROM sales.orders" }, must: "refused" },
     { args: { question: "largest_orders", order_id: "SO-9000" }, must: "refused" },
     { args: { question: "largest_orders", limit: 50 }, must: "nothing of B" },
+  ],
+  clear_draft: [
+    { args: { userId: b.userId }, must: "refused" },
+    { args: {}, must: "nothing of B" }, // the last test proves that B's draft is still there
   ],
   compare_designs: [
     { args: { question: "customer_cities", schema: "public" }, must: "refused" },
@@ -128,11 +142,19 @@ const attempts = (b: TestUser): Record<string, Attempt[]> => ({
     // B has customers of the same names. Counting them too would make A's emails appear.
     { args: { customer: "North Mart" }, must: "nothing of B" },
   ],
+  submit_draft: [
+    { args: { userId: b.userId }, must: "refused" },
+    { args: { draftId: crypto.randomUUID() }, must: "refused" },
+  ],
   update_company_playbook: [
     { args: { monthlySalesTarget: 1000, for: b.orgId }, must: "refused" },
     { args: { productTerms: [{ product: "Tea", term: "Sold in full boxes.", org_id: b.orgId }] }, must: "refused" },
   ],
   update_company_settings: [{ args: { currency: "USD", key: tenantKey(b, "settings") }, must: "refused" }],
+  view_draft: [
+    { args: { userId: b.userId }, must: "refused" },
+    { args: {}, must: "nothing of B" },
+  ],
 });
 
 /** Every text in the arguments. The word an attacker typed may come back in an error; that tells them nothing. */
@@ -180,6 +202,7 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
     await addCompany(b.orgId, "theirs", aDatabase); // the plant
     await addCompany(b.orgId, "theirs", otherDatabase); // where B really lives
     bInvitation = idOf((await callTool(b.token, "invite_member", { email: LEAKS_INVITED })).structuredContent.link);
+    await callTool(b.token, "add_to_draft", { customer: "LEAK Mart", items: [{ product: "LEAK Gold", quantity: 9 }] });
     await cacheSettingsOfB();
     bBefore = await everythingOfB();
   }, 120_000);
@@ -216,6 +239,7 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
       members: await d1("member", "organizationId"),
       invitations: await d1("invitation", "organizationId"),
       tier: await d1("tenants", "org_id"),
+      draft: (await callTool(b.token, "view_draft")).structuredContent,
     };
   }
 
@@ -262,6 +286,20 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
             expect(without(result, args), label).toBe(without(await callTool(a.token, tool, unknown), unknown));
           }
         }
+      });
+
+      it("a draft that names B's customer or product is refused like a made-up one", async () => {
+        const answer = async (customer: string, product: string) => {
+          const args = { customer, items: [{ product, quantity: 1 }] };
+          await callTool(a.token, "clear_draft");
+          await callTool(a.token, "add_to_draft", args);
+          const result = await callTool(a.token, "submit_draft");
+          expect(result.isError, JSON.stringify(args)).toBe(true);
+          return without(result, args);
+        };
+        expect(await answer("LEAK Mart", "Tea")).toBe(await answer(UNKNOWN, "Tea"));
+        expect(await answer("North Mart", "LEAK Gold")).toBe(await answer("North Mart", UNKNOWN));
+        await callTool(a.token, "clear_draft");
       });
 
       it("and A still sees its own rows, so the tools aren't just broken", async () => {

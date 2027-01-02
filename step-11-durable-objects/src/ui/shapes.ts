@@ -62,6 +62,9 @@ const name = (what: string) =>
 // ahead of UTC, so a date is only in the future if it is in the future there too.
 const latestToday = () => new Date(Date.now() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
+/** The most products one order can have. */
+export const MAX_ORDER_ITEMS = 50;
+
 /** What create_order accepts. The order form checks with the same schema before it sends anything. */
 export const newOrderSchema = z.strictObject({
   customer: name("customer's email or full name").describe(
@@ -79,7 +82,7 @@ export const newOrderSchema = z.strictObject({
       }),
     )
     .min(1, { error: "an order needs at least one product" })
-    .max(50, { error: "an order can have at most 50 products" })
+    .max(MAX_ORDER_ITEMS, { error: `an order can have at most ${MAX_ORDER_ITEMS} products` })
     .refine((items) => new Set(items.map((i) => i.product.toLowerCase())).size === items.length, {
       error: "the same product is listed twice: list it once and add the quantities together",
     })

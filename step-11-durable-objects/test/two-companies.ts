@@ -3,6 +3,7 @@ import { expect } from "vitest";
 import { QUESTION_NAMES } from "../src/sales/questions";
 import { encodeCursor } from "../src/sales/orders";
 import { TEST_EMBEDDER } from "../src/embeddings/test-embedder";
+import { tenantObjectName } from "../src/tenant/names";
 import { asOwner, callTool, createTestUser, type TestUser } from "./helpers";
 
 // Two companies for the isolation tests, and one case list for every tool.
@@ -121,14 +122,19 @@ export const TOOL_CASES: Record<string, ToolCase[]> = {
     { args: {}, found: (o) => Math.min(o.products.length, o.customers.length) },
     { args: { customer: "south@mart.example", items: [{ product: "Tea", quantity: 2 }] }, found: (o) => Math.min(o.products.length, o.customers.length) },
   ],
-  // These write, so they have their own tests: checkCreateOrder below, and
-  // settings.test.ts, playbook.test.ts, members.test.ts and add-policy.test.ts.
+  // These write, so they have their own tests: checkCreateOrder and checkSubmitDraft
+  // below, and draft-order.test.ts, settings.test.ts, playbook.test.ts, members.test.ts and add-policy.test.ts.
   add_policy_document: [],
+  add_to_draft: [],
+  clear_draft: [],
   create_order: [],
   invite_member: [],
   remove_member: [],
+  submit_draft: [],
   update_company_playbook: [],
   update_company_settings: [],
+  // Reads only the user's own draft, never a row (test/draft-order.test.ts and the attack suite).
+  view_draft: [],
 };
 
 export interface Answer {
@@ -197,6 +203,18 @@ export async function checkAddPolicy({ us, them }: TwoCompanies): Promise<void> 
   // One old rule removed: ours. Two would mean theirs went too.
   expect(saved.structuredContent, saved.content[0]?.text).toEqual({ document: "returns.md", title: "Returns", rules: 2, replacedRules: 1 });
   expect(await theirRows()).toEqual(rowsBefore);
+}
+
+/** submit_draft looks an order up by its draft's ID. It must be our own order, even if the other company has one with the same ID. */
+export async function checkSubmitDraft({ us, them }: TwoCompanies): Promise<void> {
+  await callTool(us.token, "add_to_draft", { customer: "North Mart", items: [{ product: "Tea", quantity: 1 }] });
+  const { id } = (await env.USER_STATE.getByName(tenantObjectName(us)).readDraft())!;
+  await asOwner((c) => c.query("UPDATE sales.orders SET draft_id = $2 WHERE org_id = $1 AND order_id = 'SO-9000'", [them.orgId, id]));
+
+  const submitted = await callTool(us.token, "submit_draft");
+  expect(submitted.isError, submitted.content[0]?.text).toBeFalsy();
+  expect(submitted.structuredContent).toMatchObject({ customer: "North Mart", total: 3, alreadySaved: false });
+  expect(submitted.structuredContent.orderId).not.toBe("SO-9000");
 }
 
 /** create_order uses only our customers, products, prices and order numbers, and leaves the other company alone. */

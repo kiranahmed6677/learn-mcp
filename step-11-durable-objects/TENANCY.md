@@ -68,6 +68,8 @@ Rules for the router:
 | `describe_schema`, `get_sales_summary`, `list_orders`, `answer_business_question`, `compare_designs` | Sales rows in Neon, read only | `forTenant` asks the router for the database, then sets the company for one transaction. `get_sales_summary` and `list_orders` also return the company's own currency, read as `get_company_settings` does | No change |
 | `show_order_form` | Product names and prices, and customer names, in Neon, read only | `forTenant`, as above. Up to 100 of each. A customer's email is given only when two customers of the company share a name | No change |
 | `create_order` | Sales rows in Neon, writes | `forTenant` with `write: true`, through the router. Members may create orders. The order form saves with this same tool, so it gets the same checks | No change |
+| `add_to_draft`, `view_draft`, `clear_draft` | The user's own draft in their `UserState` object | `userState(ctx)` names the object from the verified company and user. No tool takes a user, company or draft ID | Count the writes against the limit |
+| `submit_draft` | The draft, then sales rows in Neon, writes | `createOrder` through `forTenant`, as `create_order` does. The draft's ID is saved on the order, and it is looked up together with the company, so one draft becomes one order at most | Count the writes against the limit |
 | `search_sales_policy`, `find_products` | Policy rules, product descriptions and their embeddings in Neon, read only | The question becomes an embedding first. Then `forTenant` searches the company's own rows: the query filters on `org_id`, and RLS filters again. Below the threshold they return nothing | No change |
 | `add_policy_document` | Policy documents and passages in Neon, writes | Admin only, checked before any AI is used. `forTenant` with `write: true` replaces the company's own document in one transaction | No change |
 | `list_company_members` | Names and emails in D1 | Company and role from the tenant context, admin only. D1 has no RLS, so the `WHERE` is the only guard, and it has its own test | No change |
@@ -107,6 +109,7 @@ The cross-tenant tests fail when any other resource, skill or prompt is added wi
 | Workers AI | Gets the text of questions, policy rules and product descriptions, to make the embeddings. It gets no company or user ID from this server | Tell clients that this text leaves the database |
 | Hyperdrive cache | Off | Off for every config |
 | Workers KV (`TENANT_CACHE`) | A copy of each company's settings, under `org:<orgId>:settings` from `tenantKey`. Deleted on update, and gone after 5 minutes. If KV fails, the server reads Neon | Every new key from `tenantKey` too |
+| Durable Objects (`UserState`) | One object per user per company, named `org:<orgId>:user:<userId>` by `tenantObjectName` from the verified token. It holds the user's draft order: a customer, products and quantities. There is no row-level security here, so the name is the only guard, and only `src/tenant/user-state.ts` makes it. See the limit below | The write limit, and an alarm that deletes old drafts |
 | D1 sign-in data | Every query filters on the user or the company. Includes the `tenants` table | The same |
 | Worker memory | Holds no company data | Must stay so |
 
@@ -115,6 +118,12 @@ The cross-tenant tests fail when any other resource, skill or prompt is added wi
 The index finds the nearest passages of **all** companies in the database, and Postgres drops the other companies' rows afterwards. This leaks nothing, but a small company could get too few results, or none. In a test with 5,992 made-up passages, forcing the index gave a company with 12 passages 0 results instead of 3.
 
 So `forTenant` sets `hnsw.iterative_scan = strict_order`: the index keeps looking until there are enough. `test/vector-index.test.ts` proves it. Postgres also prefers the exact search for small companies, and then this can't happen.
+
+### Limit: drafts are outside the company's database
+
+A draft order is kept in Cloudflare, also for an enterprise company with its own database. It reaches that database only when it is submitted. Tell a client whose contract says where their data may be.
+
+A removed member can't reach their draft, because every request checks membership first. The draft itself stays until it is deleted.
 
 ### Logs
 

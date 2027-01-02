@@ -6,6 +6,7 @@ import { registerCompanyPlaybook } from "./tools/company-playbook";
 import { registerCompanySettings } from "./tools/company-settings";
 import { registerCompareDesigns } from "./tools/compare-designs";
 import { registerCreateOrder } from "./tools/create-order";
+import { registerDraftOrder } from "./tools/draft-order";
 import { registerDescribeSchema } from "./tools/describe-schema";
 import { registerFindProducts } from "./tools/find-products";
 import { registerGetSalesSummary } from "./tools/get-sales-summary";
@@ -20,7 +21,8 @@ import { registerWidgets } from "./ui/resources";
 /**
  * The per-request factory. createMcpHandler calls this once for every request,
  * so each request gets its own McpServer and nothing is shared between users.
- * Business data lives in Neon Postgres (src/db/client.ts); sign-in data in D1.
+ * Business data lives in Neon Postgres (src/db/client.ts); sign-in data in D1;
+ * each user's draft order in their own Durable Object (src/tenant/user-state.ts).
  */
 export function createServer(): McpServer {
   const server = new McpServer({
@@ -45,6 +47,8 @@ export function createServer(): McpServer {
   // The form only opens; saving is a call to create_order, which writes in one transaction.
   registerShowOrderForm(server);
   registerCreateOrder(server);
+  // An order built over several messages, kept in the user's own Durable Object until it is submitted.
+  registerDraftOrder(server);
 
   // The user's companies, and this company's settings and playbook. Changing them is admin-only.
   registerListMyCompanies(server);

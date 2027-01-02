@@ -6,6 +6,9 @@ import { authPage } from "./auth/pages";
 import { createServer } from "./server";
 import { loadTenant } from "./tenant/context";
 
+// Cloudflare finds a Durable Object's class among the exports of this file.
+export { UserState } from "./state/user-state";
+
 // Built once per isolate. The handler holds only the factory and its options,
 // never anything about a request: every request gets a fresh McpServer from
 // createServer(). The MCP endpoint is served at /mcp (Streamable HTTP).

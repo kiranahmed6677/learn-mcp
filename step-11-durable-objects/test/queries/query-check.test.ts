@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { asWorker, listTools, rpc } from "../helpers";
-import { askBeforeAndAfter, checkAddPolicy, checkAnswers, checkCreateOrder, TOOL_CASES, type TwoCompanies } from "../two-companies";
+import { askBeforeAndAfter, checkAddPolicy, checkAnswers, checkCreateOrder, checkSubmitDraft, TOOL_CASES, type TwoCompanies } from "../two-companies";
 
 // The check of the queries themselves. Row-level security would hide a query
 // that forgot "org_id = $1", so the data matrix can't notice it. Here the whole
@@ -40,6 +40,8 @@ describe("query check: every tool, with row-level security skipped", () => {
   });
 
   it("create_order filters on the company in its own queries", () => checkCreateOrder(companies));
+
+  it("submit_draft filters on the company in its own queries", () => checkSubmitDraft(companies));
 
   it("add_policy_document filters on the company in its own queries", () => checkAddPolicy(companies));
 });

@@ -53,6 +53,15 @@
       "id": "a2e5efa724b04b0f83a4ffac6305b3e6"
     }
   ],
+  // Durable Objects: one UserState per user per company, for the draft order
+  // (src/state/user-state.ts). Only src/tenant/user-state.ts uses the binding.
+  "durable_objects": {
+    "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }]
+  },
+  // Tells Cloudflare that the class exists and keeps its data in SQLite, the only
+  // kind on the free plan. Never edit a tag that has been deployed: add a new one.
+  // These aren't the database migrations in migrations/ and db/migrations/.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
   // Workers AI: turns text into embeddings (src/embeddings/embed.ts). It has no
   // local version, so `npm run dev` calls the real one and uses the free allowance.
   "ai": {

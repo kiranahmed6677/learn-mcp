@@ -10,6 +10,8 @@
   { "ask": "I need to enter a new order.", "tool": "show_order_form", "screen": "order-form" },
   { "ask": "Al-Noor Mart just phoned, they want 3 Sugar 5kg.", "tool": "show_order_form", "screen": "order-form" },
   { "ask": "Record a sale to Crescent Grocers for yesterday.", "tool": "show_order_form", "screen": "order-form" },
+  { "ask": "Start a draft order for Al-Noor Mart. I'll tell you the products as I walk around the shop.", "tool": "add_to_draft", "screen": "none" },
+  { "ask": "What is in my draft order so far?", "tool": "view_draft", "screen": "none" },
   { "ask": "How many days does a customer have to return something?", "tool": "search_sales_policy", "screen": "none" },
   { "ask": "Which products sell the slowest?", "tool": "answer_business_question", "screen": "none" },
   { "ask": "What currency does our company use?", "tool": "get_company_settings", "screen": "none" }
