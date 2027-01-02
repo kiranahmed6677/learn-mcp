@@ -1,0 +1,8 @@
+{
+  "about": "Three questions with a product code, to compare search by words with search by meaning (npm run eval:retrieval -- codes).",
+  "questions": [
+    { "question": "MWT-2400", "expect": "Mineral Water 24-pack" },
+    { "question": "Do we sell LDT-2050?", "expect": "Laundry Detergent 2kg" },
+    { "question": "What does TLP-4471 cost?", "expect": "Thermal Label Printer" }
+  ]
+}

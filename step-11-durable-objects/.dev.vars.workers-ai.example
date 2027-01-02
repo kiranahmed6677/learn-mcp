@@ -1,0 +1,10 @@
+# For `npm run embed`, which runs on your computer and calls Workers AI. Copy this
+# file to .dev.vars.workers-ai (git-ignored) and fill it in. Never commit that file.
+# The deployed Worker doesn't need it: it uses its AI binding.
+
+# An account API token with one permission: Workers AI, Read. Not named
+# CLOUDFLARE_API_TOKEN on purpose: Wrangler would then use it for deploys too.
+WORKERS_AI_API_TOKEN=
+
+# Cloudflare dashboard: Workers & Pages, Account Details.
+WORKERS_AI_ACCOUNT_ID=
