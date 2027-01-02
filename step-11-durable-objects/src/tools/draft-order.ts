@@ -67,7 +67,7 @@ export function registerDraftOrder(server: McpServer): void {
     {
       title: "Add to the draft order",
       description:
-        "Start the user's draft order, or change it, when they build an order over several messages or ask for a draft. Give only what is new: a customer, products or a date. A quantity is the product's new total, not the number to add: if the draft has 3 and the user wants 2 more, send 5 (view_draft shows what is there). Nothing is saved as an order until submit_draft. Names are checked only then. Each user has one draft, and it is the same in every chat and app.",
+        "Start the user's draft order, or change it, when they build an order over several messages or ask for a draft. Give only what is new: a customer, products or a date. A quantity is the product's new total, not the number to add: if the draft has 3 and the user wants 2 more, send 5 (view_draft shows what is there). Nothing is saved as an order until submit_draft. Names are checked only then. Each user has one draft, and it is the same in every chat and app. It is deleted after 24 hours without a change.",
       inputSchema: addInput,
       outputSchema: draftOutput,
       // It can replace a quantity or the customer, so it doesn't only add. Totals
@@ -200,7 +200,7 @@ export function registerDraftOrder(server: McpServer): void {
 }
 
 const NOT_READY: Record<Extract<SubmitStart, { ok: false }>["reason"], string> = {
-  "no draft": "There is no draft to submit. If one was submitted a moment ago, its order is in list_orders. Start a new one with add_to_draft.",
+  "no draft": "There is no draft to submit. If one was submitted before, look for its order in list_orders first. A draft is deleted after 24 hours without a change. Start a new one with add_to_draft.",
   "no customer": "The draft has no customer yet, so nothing was saved. Ask the user who it is for, and add it with add_to_draft.",
   "no products": "The draft has no products yet, so nothing was saved. Ask the user what to order, and add it with add_to_draft.",
 };

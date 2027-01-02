@@ -12,6 +12,8 @@ import { MAX_ORDER_ITEMS } from "../ui/shapes";
 /** At most this many write calls per user in any WRITE_WINDOW_MS. */
 export const WRITE_LIMIT = 20;
 export const WRITE_WINDOW_MS = 60_000;
+/** A draft that nobody changes or submits for this long is deleted. */
+export const DRAFT_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 const draftSchema = z.object({
   /** Stays the same while the draft is edited, so one draft can become only one order. */
@@ -21,7 +23,7 @@ const draftSchema = z.object({
   orderDate: z.string().nullable(),
   // No prices: Neon sets them when the order is saved.
   items: z.array(z.object({ product: z.string(), quantity: z.number().int().positive() })),
-  /** Milliseconds since 1970, the last time the draft changed. */
+  /** Milliseconds since 1970, the last time the draft was changed or submitted. */
   updatedAt: z.number(),
   /** True from the start of a submit until we know for certain how it ended. */
   submitting: z.boolean().default(false),
@@ -63,7 +65,7 @@ export class UserState extends DurableObject<Env> {
    */
   takeWriteCall(): WriteCall {
     const now = Date.now();
-    const recent = z.array(z.number()).parse(this.ctx.storage.kv.get("writeCalls") ?? []).filter((at) => now - at < WRITE_WINDOW_MS);
+    const recent = this.recentWriteCalls(now);
     if (recent.length >= WRITE_LIMIT) {
       // A place comes free when the oldest call is 60 seconds old. Rounded up, so waiting that long is enough.
       return { ok: false, retryAfterSeconds: Math.ceil((recent[0]! + WRITE_WINDOW_MS - now) / 1000) };
@@ -81,7 +83,7 @@ export class UserState extends DurableObject<Env> {
   }
 
   /** Changes only what is given, and starts a draft if there is none. */
-  updateDraft({ customer, orderDate, items = [] }: DraftChanges): UpdateResult {
+  async updateDraft({ customer, orderDate, items = [] }: DraftChanges): Promise<UpdateResult> {
     const before = this.readDraft();
     // The order may already be saved as it was. A change now would be lost
     // without a word, because submitting again gives that saved order back.
@@ -95,7 +97,7 @@ export class UserState extends DurableObject<Env> {
       items: newItems,
       updatedAt: Date.now(),
     });
-    this.ctx.storage.kv.put("draft", draft);
+    await this.saveDraft(draft);
     return { ok: true, draft };
   }
 
@@ -113,12 +115,13 @@ export class UserState extends DurableObject<Env> {
    * A draft that is already marked is handed over again, with the same ID: that
    * is how a submit whose answer was lost is finished.
    */
-  startSubmit(): SubmitStart {
+  async startSubmit(): Promise<SubmitStart> {
     const draft = this.readDraft();
     if (!draft) return { ok: false, reason: "no draft" };
     if (draft.customer === null) return { ok: false, reason: "no customer" };
     if (draft.items.length === 0) return { ok: false, reason: "no products" };
-    this.ctx.storage.kv.put("draft", { ...draft, submitting: true });
+    // A new 24 hours too, so the ID isn't deleted while it may still be needed.
+    await this.saveDraft({ ...draft, submitting: true, updatedAt: Date.now() });
     return { ok: true, id: draft.id, customer: draft.customer, orderDate: draft.orderDate, items: draft.items };
   }
 
@@ -127,11 +130,49 @@ export class UserState extends DurableObject<Env> {
    * or nothing was saved, so the draft can be changed again. The ID makes sure
    * that a late call can't touch a newer draft.
    */
-  endSubmit(id: string, outcome: "saved" | "not saved"): void {
+  async endSubmit(id: string, outcome: "saved" | "not saved"): Promise<void> {
     const draft = this.readDraft();
     if (draft?.id !== id) return;
     if (outcome === "saved") this.ctx.storage.kv.delete("draft");
-    else this.ctx.storage.kv.put("draft", { ...draft, submitting: false });
+    else await this.saveDraft({ ...draft, submitting: false });
+  }
+
+  /**
+   * Cloudflare calls this at the time that saveDraft set, even when no request
+   * has woken the object since. It may run twice, or after the draft has changed,
+   * so it looks at the draft's own time and never trusts that it came on time.
+   */
+  override async alarm(): Promise<void> {
+    const now = Date.now();
+    const draft = this.readDraft();
+    if (draft && now - draft.updatedAt < DRAFT_LIFETIME_MS) {
+      await this.ctx.storage.setAlarm(draft.updatedAt + DRAFT_LIFETIME_MS);
+      return;
+    }
+    if (this.recentWriteCalls(now).length > 0) {
+      // The user is writing with other tools right now. Deleting those times
+      // would give them 20 new places, so only the draft goes, and the rest later.
+      this.ctx.storage.kv.delete("draft");
+      await this.ctx.storage.setAlarm(now + WRITE_WINDOW_MS);
+      return;
+    }
+    // An object with nothing stored no longer exists for Cloudflare, and costs nothing.
+    await this.ctx.storage.deleteAll();
+  }
+
+  /**
+   * The only place that saves a draft, so none is ever without its clean-up. An
+   * object has one alarm: setting it again moves it. There is no await between
+   * the two writes, so they are saved together or not at all.
+   */
+  private async saveDraft(draft: Draft): Promise<void> {
+    this.ctx.storage.kv.put("draft", draft);
+    await this.ctx.storage.setAlarm(draft.updatedAt + DRAFT_LIFETIME_MS);
+  }
+
+  /** When the user made write calls in the last 60 seconds, oldest first. */
+  private recentWriteCalls(now: number): number[] {
+    return z.array(z.number()).parse(this.ctx.storage.kv.get("writeCalls") ?? []).filter((at) => now - at < WRITE_WINDOW_MS);
   }
 }
 

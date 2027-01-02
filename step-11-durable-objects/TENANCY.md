@@ -111,7 +111,7 @@ The cross-tenant tests fail when any other resource, skill or prompt is added wi
 | Workers AI | Gets the text of questions, policy rules and product descriptions, to make the embeddings. It gets no company or user ID from this server | Tell clients that this text leaves the database |
 | Hyperdrive cache | Off | Off for every config |
 | Workers KV (`TENANT_CACHE`) | A copy of each company's settings, under `org:<orgId>:settings` from `tenantKey`. Deleted on update, and gone after 5 minutes. If KV fails, the server reads Neon | Every new key from `tenantKey` too |
-| Durable Objects (`UserState`) | One object per user per company, named `org:<orgId>:user:<userId>` by `tenantObjectName` from the verified token. It holds the user's draft order: a customer, products and quantities. It also holds the times of their last 20 write calls. There is no row-level security here, so the name is the only guard, and only `src/tenant/user-state.ts` makes it. See the limit below | An alarm that deletes old drafts |
+| Durable Objects (`UserState`) | One object per user per company, named `org:<orgId>:user:<userId>` by `tenantObjectName` from the verified token. It holds the user's draft order: a customer, products and quantities. It also holds the times of their last 20 write calls. There is no row-level security here, so the name is the only guard, and only `src/tenant/user-state.ts` makes it. An alarm deletes a draft 24 hours after the last change or submit. See the limit below | No change |
 | D1 sign-in data | Every query filters on the user or the company. Includes the `tenants` table | The same |
 | Worker memory | Holds no company data | Must stay so |
 
@@ -125,7 +125,7 @@ So `forTenant` sets `hnsw.iterative_scan = strict_order`: the index keeps lookin
 
 A draft order is kept in Cloudflare, also for an enterprise company with its own database. It reaches that database only when it is submitted. Tell a client whose contract says where their data may be.
 
-A removed member can't reach their draft, because every request checks membership first. The draft itself stays until it is deleted.
+A removed member can't reach their draft, because every request checks membership first. The alarm deletes the draft itself, at most 24 hours after its last change or submit.
 
 ### Logs
 
