@@ -36,13 +36,13 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "REPLACE_WITH_STEP_11_HYPERDRIVE_ID"
+      "id": "f367a7c28edc4ba0a4382fab4eb959c4"
     },
     {
       // The enterprise company's own database (Neon project learn-mcp-enterprise).
       // Same role and no caching. Only src/tenant/router.ts uses it.
       "binding": "HYPERDRIVE_ENTERPRISE",
-      "id": "REPLACE_WITH_STEP_11_ENTERPRISE_HYPERDRIVE_ID"
+      "id": "bb8ecc2492d0443ca40ddfa00900cdde"
     }
   ],
   // Workers KV: copies of each company's settings. Every key starts with the
