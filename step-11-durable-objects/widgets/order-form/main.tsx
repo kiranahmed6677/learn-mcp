@@ -30,6 +30,7 @@ function Steps({ app, data }: { app: App; data: OrderFormData }) {
   const [problems, setProblems] = useState<Problems>({});
   const [view, setView] = useState<View>({ step: "write" });
   const [saving, setSaving] = useState(false);
+  const [waitNote, setWaitNote] = useState("");
   // A second click can come before React has drawn the locked button.
   const sent = useRef(false);
   const locale = safeLocale(app.getHostContext()?.locale);
@@ -38,6 +39,7 @@ function Steps({ app, data }: { app: App; data: OrderFormData }) {
     const checked = checkDraft(draft, data);
     if ("problems" in checked) return setProblems(checked.problems);
     setProblems({});
+    setWaitNote("");
     setView({ step: "review", order: checked.order });
   }
 
@@ -45,6 +47,7 @@ function Steps({ app, data }: { app: App; data: OrderFormData }) {
     if (sent.current) return;
     sent.current = true;
     setSaving(true);
+    setWaitNote("");
     try {
       // Goes to the chat app, which calls our server with the user's own token. So
       // the company is checked again there, and the price comes from its catalog.
@@ -55,6 +58,8 @@ function Steps({ app, data }: { app: App; data: OrderFormData }) {
       } else if (outcome.kind === "refused") {
         setProblems(outcome.problems);
         setView({ step: "write" });
+      } else if (outcome.kind === "wait") {
+        setWaitNote(`Not saved yet: too many changes in a short time. Wait ${outcome.seconds} seconds, then press Save order again.`);
       } else setView({ step: "unknown" });
     } catch {
       setView({ step: "unknown" }); // no answer: the order may still have been saved
@@ -83,6 +88,7 @@ function Steps({ app, data }: { app: App; data: OrderFormData }) {
         <Facts customer={order.customer} date={order.orderDate} locale={locale} />
         <Lines lines={order.items.map((item) => ({ ...item, unitPrice: priceOf(data, item.product) }))} total={total} currency={data.currency} locale={locale} />
         <p className="message">{total === null ? "Prices come from your catalog when you save." : "These are today's prices. The catalog price at the moment you save is used."}</p>
+        {waitNote && <p className="message error" role="alert">{waitNote}</p>}
         <div className="buttons">
           <button type="button" onClick={() => !saving && setView({ step: "write" })} aria-disabled={saving}>Change</button>
           <button type="button" className="main" onClick={() => void save(order)} aria-disabled={saving}>{saving ? "Saving…" : "Save order"}</button>

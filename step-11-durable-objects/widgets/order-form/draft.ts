@@ -65,6 +65,8 @@ export type Outcome =
   | { kind: "saved"; order: CreatedOrder }
   /** The server said no, so nothing was saved. */
   | { kind: "refused"; problems: Problems }
+  /** Too many changes at once. Nothing was saved, and the same order can be sent again later. */
+  | { kind: "wait"; seconds: number }
   /** It may or may not be saved. Trying again could make a second order. */
   | { kind: "unknown" };
 
@@ -75,7 +77,8 @@ export function readOutcome(result: CallToolResult, order: NewOrderInput): Outco
   }
   const refused = orderRefusedSchema.safeParse(result._meta?.[ORDER_REFUSED]);
   if (!refused.success) return { kind: "unknown" };
-  const { reason, missing = [] } = refused.data;
+  const { reason, missing = [], retryAfterSeconds = 60 } = refused.data;
+  if (reason === "wait") return { kind: "wait", seconds: retryAfterSeconds };
   if (reason === "no customer") return { kind: "refused", problems: { customer: "There is no such customer. Use the exact full name or email." } };
   if (reason === "several customers") return { kind: "refused", problems: { customer: "Several customers have this name. Use the customer's email." } };
   const problems: Problems = {};

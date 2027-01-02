@@ -2,7 +2,7 @@ import { Client } from "pg";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DIMENSIONS } from "../src/embeddings/model";
 import { TEST_EMBEDDER } from "../src/embeddings/test-embedder";
-import { asEnterpriseOwner, asOwner, callTool, createTestUser, makeEnterprise, type TestUser } from "./helpers";
+import { asEnterpriseOwner, asOwner, callTool, createTestUser, forgetWriteCalls, makeEnterprise, type TestUser } from "./helpers";
 
 // An admin adds and replaces policy documents from the chat.
 
@@ -31,6 +31,8 @@ describe("add_policy_document", () => {
   beforeAll(async () => {
     admin = await createTestUser("admin", newOrg("policy"));
   });
+  // One admin makes all these calls, more than the write limit allows in a minute.
+  afterEach(() => forgetWriteCalls(admin));
 
   it("adds a document that search can cite at once, then replaces all of it", async () => {
     expect((await ask(admin)).abstained).toBe(true);

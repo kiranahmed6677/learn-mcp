@@ -1,13 +1,17 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { asOwner, callTool, createTestUser } from "./helpers";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { asOwner, callTool, createTestUser, forgetWriteCalls, type TestUser } from "./helpers";
 
 // A company of its own, so new orders don't change the totals other tests check.
 const ORG = `org_create_${crypto.randomUUID().slice(0, 8)}`;
 const OTHER = `org_create_other_${crypto.randomUUID().slice(0, 8)}`;
 
 let token: string;
+let rep: TestUser;
+// One rep makes all these orders, more than the write limit allows in a minute.
+afterEach(() => forgetWriteCalls(rep));
 beforeAll(async () => {
-  ({ token } = await createTestUser("member", ORG));
+  rep = await createTestUser("member", ORG);
+  token = rep.token;
   await asOwner(async (c) => {
     for (const [org, prefix] of [[ORG, ""], [OTHER, "Hidden "]]) {
       await c.query("INSERT INTO sales.categories (org_id, category_id, name) VALUES ($1, 1, 'Food')", [org]);

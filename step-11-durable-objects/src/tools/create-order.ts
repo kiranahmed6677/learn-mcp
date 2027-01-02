@@ -5,6 +5,7 @@ import { createOrder, type CreateOrderResult } from "../sales/create-order";
 import { createdOrderSchema, newOrderSchema, ORDER_REFUSED } from "../ui/shapes";
 import { databaseError, toolError } from "./errors";
 import { markdownTable } from "./format";
+import { writeLimit } from "./write-limit";
 
 export function registerCreateOrder(server: McpServer): void {
   server.registerTool(
@@ -20,6 +21,9 @@ export function registerCreateOrder(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async ({ customer, items, orderDate }, ctx) => {
+      const limited = await writeLimit(ctx, "create_order");
+      if (limited) return limited;
+
       const order = { customer, items, orderDate: orderDate ?? new Date().toISOString().slice(0, 10) };
 
       let result: CreateOrderResult;

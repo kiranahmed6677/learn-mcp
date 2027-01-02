@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireTenant } from "../tenant/context";
 import { inviteMember, removeMember } from "../tenant/members";
 import { adminOnly, logToolError, toolError } from "./errors";
+import { writeLimit } from "./write-limit";
 
 // Lower case, because that is how Better Auth stores every address.
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email({ error: "use a full email address, such as sara@example.com" }));
@@ -28,6 +29,8 @@ export function registerManageMembers(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ email, role }, ctx) => {
+      const limited = await writeLimit(ctx, "invite_member");
+      if (limited) return limited;
       const me = requireTenant(ctx);
       const refused = adminOnly(me, "invite people");
       if (refused) return refused;
@@ -63,6 +66,8 @@ export function registerManageMembers(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ email }, ctx) => {
+      const limited = await writeLimit(ctx, "remove_member");
+      if (limited) return limited;
       const me = requireTenant(ctx);
       const refused = adminOnly(me, "remove people");
       if (refused) return refused;

@@ -9,6 +9,7 @@ import { createdOrderSchema, MAX_ORDER_ITEMS, newOrderSchema } from "../ui/shape
 import { explainRefusal } from "./create-order";
 import { databaseError, logToolError, toolError } from "./errors";
 import { markdownTable } from "./format";
+import { writeLimit } from "./write-limit";
 
 // An order built over several messages. The draft is in the user's own Durable
 // Object, and becomes a real order in Neon only with submit_draft.
@@ -74,6 +75,8 @@ export function registerDraftOrder(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (changes, ctx) => {
+      const limited = await writeLimit(ctx, "add_to_draft");
+      if (limited) return limited;
       try {
         const result = await userState(ctx).updateDraft(changes);
         if (result.ok) return showDraft(result.draft);
@@ -116,6 +119,8 @@ export function registerDraftOrder(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (_, ctx) => {
+      const limited = await writeLimit(ctx, "clear_draft");
+      if (limited) return limited;
       try {
         const result = await userState(ctx).clearDraft();
         if (result === "submitting") return toolError(FINISH_FIRST);
@@ -141,6 +146,9 @@ export function registerDraftOrder(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (_, ctx) => {
+      const limited = await writeLimit(ctx, "submit_draft");
+      if (limited) return limited;
+
       const tenant = requireTenant(ctx);
       const state = userState(ctx);
       let draft: SubmitStart;

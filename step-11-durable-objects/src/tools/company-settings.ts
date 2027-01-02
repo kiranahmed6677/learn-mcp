@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireTenant } from "../tenant/context";
 import { readSettings, saveSettings, settingsSchema, type CompanySettings } from "../tenant/settings";
 import { adminOnly, databaseError } from "./errors";
+import { writeLimit } from "./write-limit";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
@@ -76,6 +77,8 @@ export function registerCompanySettings(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (changes, ctx) => {
+      const limited = await writeLimit(ctx, "update_company_settings");
+      if (limited) return limited;
       const refused = adminOnly(requireTenant(ctx), "change its settings");
       if (refused) return refused;
       try {

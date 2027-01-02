@@ -1,7 +1,9 @@
+import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import type { Client } from "pg";
 import { auth } from "../src/auth/auth";
 import { withConnection } from "../src/db/client";
+import { tenantObjectName } from "../src/tenant/names";
 
 export const BASE_URL = "http://localhost:8787";
 export const MCP_URL = `${BASE_URL}/mcp`;
@@ -114,9 +116,29 @@ export interface ToolResult {
   structuredContent?: any;
 }
 
-/** Calls a tool as a signed-in user. */
-export function callTool(token: string, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+/** Calls a tool as a signed-in user, and gives back whatever it answers. */
+export function callToolAsIs(token: string, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
   return request(token, "tools/call", { name, arguments: args });
+}
+
+/**
+ * The same, but it throws when the write limit refuses the call. Without this, a
+ * test that expects a refusal would pass for the wrong reason and prove nothing.
+ * A test with many writes calls forgetWriteCalls first.
+ */
+export async function callTool(token: string, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+  const result = await callToolAsIs(token, name, args);
+  if (result.isError && result.content[0]?.text.startsWith("Too many changes")) {
+    throw new Error(`${name} was refused by the write limit, not by what this test checks. Use forgetWriteCalls.`);
+  }
+  return result;
+}
+
+/** As if the user's last write calls were more than 60 seconds ago. */
+export function forgetWriteCalls(user: Pick<TestUser, "orgId" | "userId">): Promise<void> {
+  return runInDurableObject(env.USER_STATE.getByName(tenantObjectName(user)), (_, state) => {
+    state.storage.kv.delete("writeCalls");
+  });
 }
 
 /** The tools the server offers a signed-in user. */

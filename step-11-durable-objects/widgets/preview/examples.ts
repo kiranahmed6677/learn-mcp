@@ -65,6 +65,7 @@ const saved = (args: Record<string, unknown>): CallToolResult => {
   return answer({ orderId: "SO-1321", orderDate: String(args.orderDate), customer: String(args.customer), lines, total });
 };
 const refused: CallToolResult = { isError: true, content: [{ type: "text", text: "There is no such customer." }], _meta: { [ORDER_REFUSED]: { reason: "no customer" } } };
+const wait: CallToolResult = { isError: true, content: [{ type: "text", text: "Too many changes." }], _meta: { [ORDER_REFUSED]: { reason: "wait", retryAfterSeconds: 42 } } };
 const form = { page: orderForm, input: {}, result: answer(FORM) };
 
 const base = { page: ordersTable, input: { limit: 20 }, result: ordersFrom(0) };
@@ -86,6 +87,7 @@ export const EXAMPLES: Record<string, Example> = {
   "Form: filled in": { ...form, onCall: saved },
   "Form: empty": { ...form, result: answer({ ...FORM, filledIn: { customer: null, items: [], orderDate: null } }), onCall: saved },
   "Form: server refuses": { ...form, onCall: () => refused },
+  "Form: too many changes": { ...form, onCall: () => wait },
   "Form: unclear failure": { ...form, onCall: () => failure },
   "Form: app without tool calls": { ...form, canCallTools: false },
 };

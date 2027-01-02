@@ -7,7 +7,7 @@ import { encodeCursor } from "../../src/sales/orders";
 import { tenantKey, tenantObjectName } from "../../src/tenant/names";
 import { WIDGETS } from "../../src/ui/resources";
 import { Browser, connect, idOf } from "../browser";
-import { asEnterpriseOwner, asOwner, callTool, createTestUser, listTools, makeEnterprise, mintToken, rpc, type TestUser, type ToolResult } from "../helpers";
+import { asEnterpriseOwner, asOwner, callTool, createTestUser, forgetWriteCalls, listTools, makeEnterprise, mintToken, rpc, type TestUser, type ToolResult } from "../helpers";
 import { addCompany, runAll, TOOL_CASES } from "../two-companies";
 
 // The cross-tenant suite: company A tries to reach company B in every way we
@@ -207,7 +207,10 @@ export function attack(tierOfA: "shared" | "enterprise"): void {
     bBefore = await everythingOfB();
   }, 120_000);
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await forgetWriteCalls(a); // so the write limit never stands in for the guard under attack
+  });
 
   const expectNothingOfB = (answer: unknown, args: unknown, label: string) => {
     const text = without(answer, args);

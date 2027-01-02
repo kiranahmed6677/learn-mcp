@@ -4,6 +4,7 @@ import { asData } from "../playbook/render";
 import { isEmpty, playbookSchema, readPlaybook, savePlaybook, stepsSchema, targetSchema, termsSchema, type Playbook } from "../playbook/store";
 import { requireTenant } from "../tenant/context";
 import { adminOnly, databaseError } from "./errors";
+import { writeLimit } from "./write-limit";
 
 // The playbook as tools. The company-playbook skill (src/skills/source.ts) shows
 // the same data with advice on using it; these also work in apps without skills.
@@ -54,6 +55,8 @@ export function registerCompanyPlaybook(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (changes, ctx) => {
+      const limited = await writeLimit(ctx, "update_company_playbook");
+      if (limited) return limited;
       const refused = adminOnly(requireTenant(ctx), "change its playbook");
       if (refused) return refused;
       try {

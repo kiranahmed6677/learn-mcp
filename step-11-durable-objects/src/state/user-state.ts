@@ -4,10 +4,14 @@ import { MAX_ORDER_ITEMS } from "../ui/shapes";
 
 // One Durable Object per user per company (src/tenant/user-state.ts picks it).
 // It holds what must be exact right now but isn't a business record: the order
-// this user is still building. Finished orders live in Neon.
+// this user is still building, and when they last wrote. Finished orders live in Neon.
 //
 // It isn't an MCP session. The /mcp handler stays stateless, and the same user
 // finds the same draft in a new chat or another app.
+
+/** At most this many write calls per user in any WRITE_WINDOW_MS. */
+export const WRITE_LIMIT = 20;
+export const WRITE_WINDOW_MS = 60_000;
 
 const draftSchema = z.object({
   /** Stays the same while the draft is edited, so one draft can become only one order. */
@@ -38,12 +42,36 @@ export type SubmitStart =
   | { ok: true; id: string; customer: string; orderDate: string | null; items: Draft["items"] }
   | { ok: false; reason: "no draft" | "no customer" | "no products" };
 
+export type WriteCall = { ok: true } | { ok: false; retryAfterSeconds: number };
+
 export class UserState extends DurableObject<Env> {
   // Everything is read from storage, never kept in a field: Cloudflare can take
   // an idle object out of memory at any time.
   //
   // ctx.storage.kv is synchronous. With no await between reading and writing, no
   // other call can slip in between and lose a change.
+
+  /**
+   * Takes one of the user's places for a write call, or says how long to wait.
+   *
+   * It keeps the time of each accepted call instead of a count per minute. A
+   * count that starts again every minute would let 40 calls through in two
+   * seconds: 20 at the end of one minute and 20 at the start of the next.
+   *
+   * A refused call takes no place. Otherwise a script that keeps trying would
+   * lock its user out for good.
+   */
+  takeWriteCall(): WriteCall {
+    const now = Date.now();
+    const recent = z.array(z.number()).parse(this.ctx.storage.kv.get("writeCalls") ?? []).filter((at) => now - at < WRITE_WINDOW_MS);
+    if (recent.length >= WRITE_LIMIT) {
+      // A place comes free when the oldest call is 60 seconds old. Rounded up, so waiting that long is enough.
+      return { ok: false, retryAfterSeconds: Math.ceil((recent[0]! + WRITE_WINDOW_MS - now) / 1000) };
+    }
+    // No await since the read, so two calls can't both take the last place.
+    this.ctx.storage.kv.put("writeCalls", [...recent, now]);
+    return { ok: true };
+  }
 
   /** The draft, or null when there is none. */
   readDraft(): Draft | null {

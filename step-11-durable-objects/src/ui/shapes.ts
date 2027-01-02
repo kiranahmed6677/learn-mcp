@@ -111,6 +111,7 @@ export type CreatedOrder = z.infer<typeof createdOrderSchema>;
  */
 export const ORDER_REFUSED = "stockroom/order-refused";
 export const orderRefusedSchema = z.object({
-  reason: z.enum(["no customer", "several customers", "no products"]),
+  reason: z.enum(["no customer", "several customers", "no products", "wait"]),
   missing: z.array(z.string()).optional().describe("The products that aren't in the catalog."),
+  retryAfterSeconds: z.number().optional().describe("With wait: how long until the same call can work."),
 });

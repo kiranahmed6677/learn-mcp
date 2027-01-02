@@ -62,6 +62,10 @@ describe("the answer to Save", () => {
     expect(failed({ [ORDER_REFUSED]: { reason: "no products", missing: ["gold"] } })).toEqual({ kind: "refused", problems: { "items.1.product": "This product isn't in your catalog." } });
   });
 
+  it("is a wait when the user made too many changes, because nothing was saved", () => {
+    expect(failed({ [ORDER_REFUSED]: { reason: "wait", retryAfterSeconds: 42 } })).toEqual({ kind: "wait", seconds: 42 });
+  });
+
   it("is unknown in every other case, so nobody is told to simply try again", () => {
     expect(failed()).toEqual({ kind: "unknown" });
     expect(failed({ [ORDER_REFUSED]: "?" })).toEqual({ kind: "unknown" });

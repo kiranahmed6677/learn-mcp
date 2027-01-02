@@ -6,6 +6,7 @@ import { DOCUMENT_NAME, LIMITS, parsePolicy, PolicyFormatError, type Policy } fr
 import { savePolicy } from "../policies/save";
 import { requireTenant } from "../tenant/context";
 import { adminOnly, databaseError, logToolError, toolError } from "./errors";
+import { writeLimit } from "./write-limit";
 
 const TOOL = "add_policy_document";
 
@@ -43,8 +44,10 @@ export function registerAddPolicyDocument(server: McpServer): void {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ document, text }, ctx) => {
+      const limited = await writeLimit(ctx, TOOL);
+      if (limited) return limited;
       const tenant = requireTenant(ctx);
-      // First, so a member's call costs no embeddings.
+      // Before the work, so a member's call costs no embeddings.
       const refused = adminOnly(tenant, "add or replace its policies");
       if (refused) return refused;
 
